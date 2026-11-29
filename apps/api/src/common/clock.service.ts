@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { BusinessMoment, DEFAULT_TZ, toBusinessMoment } from '@bakery/domain';
 import { APP_CONFIG } from '../config';
 import type { AppConfig } from '../config';
 
@@ -17,5 +18,13 @@ export class ClockService {
 
   setOverride(date: Date | null): void {
     this.override = date;
+  }
+
+  business(tz: string = DEFAULT_TZ): BusinessMoment {
+    return toBusinessMoment(this.now(), tz);
+  }
+
+  today(tz: string = DEFAULT_TZ): string {
+    return this.business(tz).date;
   }
 }
