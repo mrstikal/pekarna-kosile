@@ -1,0 +1,8 @@
+dist
+.next
+node_modules
+packages/db/drizzle
+apps/api/seed-data
+projekt
+pnpm-lock.yaml
+*.md

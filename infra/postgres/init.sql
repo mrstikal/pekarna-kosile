@@ -1,0 +1,2 @@
+CREATE DATABASE bakery_test;
+CREATE DATABASE bakery_e2e;

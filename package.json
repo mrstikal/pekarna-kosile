@@ -1,0 +1,27 @@
+{
+  "name": "pekarna-kosile",
+  "private": true,
+  "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "build:packages": "pnpm -r --filter \"./packages/*\" run build",
+    "typecheck": "pnpm build:packages && pnpm -r run typecheck",
+    "test:unit": "pnpm build:packages && pnpm -r --filter \"./packages/*\" run test",
+    "test:api": "pnpm build:packages && pnpm --filter @bakery/api run test",
+    "test:e2e": "pnpm build:packages && pnpm --filter @bakery/web run test:e2e",
+    "db:generate": "pnpm --filter @bakery/db run generate",
+    "db:migrate": "pnpm --filter @bakery/db run build && pnpm --filter @bakery/db run migrate",
+    "seed:base": "pnpm build:packages && pnpm --filter @bakery/api run seed:base",
+    "seed:demo": "pnpm build:packages && pnpm --filter @bakery/api run seed:demo",
+    "dev:api": "pnpm --filter @bakery/api run dev",
+    "dev:web": "pnpm --filter @bakery/web run dev",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3"
+  }
+}
