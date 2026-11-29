@@ -11,7 +11,9 @@ import {
   waves,
 } from '@bakery/db';
 import type { Db } from '@bakery/db';
+import { toBusinessMoment } from '@bakery/domain';
 import { hashPassword } from '../../src/auth/password';
+import { importMasterData } from '../../src/seed/import-master-data';
 
 export interface BareUserSpec {
   email: string;
@@ -185,4 +187,15 @@ export async function insertOperationsFixture(db: Db, tenantId: string): Promise
   await db.insert(shifts).values(SHIFT_SPECS.map((spec) => ({ tenantId, ...spec })));
 
   return Object.fromEntries(byCode);
+}
+
+export async function createSeededTenant(
+  db: Db,
+  opts?: { now?: Date },
+): Promise<{ tenantId: string; slug: string }> {
+  const now = opts?.now ?? new Date('2026-12-01T09:30:00+01:00');
+  const today = toBusinessMoment(now).date;
+  const slug = `t-${randomUUID().slice(0, 8)}`;
+  const result = await importMasterData(db, { slug, today, now, stockAt: now });
+  return { tenantId: result.tenantId, slug };
 }
