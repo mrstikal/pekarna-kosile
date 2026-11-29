@@ -27,10 +27,11 @@ export class ReservationsService {
   create(
     ctx: RequestContext,
     input: MyReservationInput | StaffReservationInput,
-    channel: 'ONLINE' | 'PHONE',
+    channel: 'ONLINE' | 'PHONE' | 'STANDING',
     actorUserId: string | null,
+    options?: { standingOrderId?: string | null },
   ): Promise<CreateReservationResultDto> {
-    return this.creator.create(ctx, input, channel, actorUserId);
+    return this.creator.create(ctx, input, channel, actorUserId, options);
   }
 
   updateLines(ctx: RequestContext, id: string, input: ReservationLinesInput): Promise<ReservationDto> {

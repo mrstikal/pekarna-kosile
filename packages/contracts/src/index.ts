@@ -5,3 +5,4 @@ export * from './catalog';
 export * from './operations';
 export * from './customers';
 export * from './reservations';
+export * from './standing-orders';

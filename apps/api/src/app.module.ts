@@ -9,6 +9,7 @@ import { MailModule } from './mail/mail.module';
 import { OperationsModule } from './operations/operations.module';
 import { PlanningModule } from './planning/planning.module';
 import { ReservationsModule } from './reservations/reservations.module';
+import { StandingOrdersModule } from './standing-orders/standing-orders.module';
 import { TenancyModule } from './tenancy/tenancy.module';
 
 @Module({
@@ -23,6 +24,7 @@ import { TenancyModule } from './tenancy/tenancy.module';
     MailModule,
     PlanningModule,
     ReservationsModule,
+    StandingOrdersModule,
     HealthModule,
   ],
 })

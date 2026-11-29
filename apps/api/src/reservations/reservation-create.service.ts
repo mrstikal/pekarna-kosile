@@ -86,8 +86,9 @@ export class ReservationCreateService {
   async create(
     ctx: RequestContext,
     input: MyReservationInput | StaffReservationInput,
-    channel: 'ONLINE' | 'PHONE',
+    channel: 'ONLINE' | 'PHONE' | 'STANDING',
     actorUserId: string | null,
+    options?: { standingOrderId?: string | null },
   ): Promise<CreateReservationResultDto> {
     const tenantId = ctx.tenant.id;
     await this.cycles.ensureDueCyclesClosed(tenantId);
@@ -163,6 +164,7 @@ export class ReservationCreateService {
           note: input.note ?? '',
           totalHalers,
           createdByUserId: actorUserId,
+          standingOrderId: options?.standingOrderId ?? null,
         })
         .returning();
       await tx.insert(reservationLines).values(

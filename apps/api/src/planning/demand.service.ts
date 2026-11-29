@@ -207,6 +207,69 @@ export class DemandService {
     return result;
   }
 
+  private async forecastsForDay(
+    tenantId: string,
+    date: string,
+    ctx: PlanContext,
+    tx?: Tx,
+  ): Promise<Map<string, Record<string, number>>> {
+    const db = tx ?? this.db;
+    const defaultRows = await db
+      .select()
+      .from(productDefaults)
+      .where(eq(productDefaults.tenantId, tenantId));
+    const overrideRows = await db
+      .select()
+      .from(walkinOverrides)
+      .where(and(eq(walkinOverrides.tenantId, tenantId), eq(walkinOverrides.date, date)));
+    const observations = await this.observations(
+      tenantId,
+      ctx.products.map((product) => product.id),
+      date,
+      weekdayOf(date),
+      tx,
+    );
+
+    const defaultsByProduct = new Map<string, { weekday: number; waveId: string; quantity: number }[]>();
+    for (const row of defaultRows) {
+      const list = defaultsByProduct.get(row.productId) ?? [];
+      list.push({ weekday: row.weekday, waveId: row.waveId, quantity: row.quantity });
+      defaultsByProduct.set(row.productId, list);
+    }
+    const overridesByProduct = new Map<string, typeof overrideRows>();
+    for (const row of overrideRows) {
+      const list = overridesByProduct.get(row.productId) ?? [];
+      list.push(row);
+      overridesByProduct.set(row.productId, list);
+    }
+    const observationsByProduct = new Map<string, Observation[]>();
+    for (const observation of observations) {
+      const list = observationsByProduct.get(observation.productId) ?? [];
+      list.push(observation);
+      observationsByProduct.set(observation.productId, list);
+    }
+
+    const forecasts = new Map<string, Record<string, number>>();
+    for (const product of ctx.products) {
+      const forecast = forecastWalkin({
+        date,
+        product,
+        waves: ctx.waves,
+        observations: observationsByProduct.get(product.id) ?? [],
+        defaults: defaultsByProduct.get(product.id) ?? [],
+        openingMinute: ctx.settings.openingMinute,
+        closingMinute: ctx.settings.closingMinute,
+      });
+      for (const override of overridesByProduct.get(product.id) ?? []) {
+        if (product.waveIds.includes(override.waveId)) {
+          forecast[override.waveId] = override.quantity;
+        }
+      }
+      forecasts.set(product.id, forecast);
+    }
+    return forecasts;
+  }
+
   async dayDemand(tenantId: string, date: string, ctx: PlanContext, tx?: Tx): Promise<DayDemand> {
     const db = tx ?? this.db;
     const itemRows = await db
@@ -221,6 +284,7 @@ export class DemandService {
     const closedCycles = new Set(cycles.map((row) => row.deliveryDate));
     const items = new Map(itemRows.map((row) => [lineKey(row.productId, row.waveId), row]));
 
+    let forecasts: Map<string, Record<string, number>> | null = null;
     const lines: DemandLine[] = [];
     for (const product of ctx.products) {
       if (!isProducedOn(product, date, ctx).produced) {
@@ -243,7 +307,10 @@ export class DemandService {
         }
         continue;
       }
-      const forecast = await this.forecast(tenantId, date, product, ctx, tx);
+      if (!forecasts) {
+        forecasts = await this.forecastsForDay(tenantId, date, ctx, tx);
+      }
+      const forecast = forecasts.get(product.id) ?? {};
       for (const waveId of product.waveIds) {
         lines.push({
           productId: product.id,
