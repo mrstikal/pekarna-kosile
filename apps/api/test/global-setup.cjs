@@ -6,4 +6,5 @@ module.exports = async () => {
   if (fs.existsSync(envPath)) {
     process.loadEnvFile(envPath);
   }
+  await require('@bakery/db').resetDatabase(process.env.DATABASE_URL_TEST);
 };

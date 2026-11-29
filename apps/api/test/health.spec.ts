@@ -16,7 +16,7 @@ describe('health', () => {
 
   it('returns status ok', async () => {
     const response = await request(app.getHttpServer()).get('/api/health').expect(200);
-    expect(response.body).toEqual({ status: 'ok' });
+    expect(response.body).toEqual({ status: 'ok', db: 'ok' });
   });
 
   it('honours the clock override', () => {
