@@ -43,6 +43,19 @@ export const ReservationListQuery = z.object({
 
 export type ReservationListQuery = z.infer<typeof ReservationListQuery>;
 
+export const ReservationLinesInput = z.object({
+  lines: z.array(ReservationLineInput).min(1).max(30),
+  note: z.string().max(300).optional(),
+});
+
+export type ReservationLinesInput = z.infer<typeof ReservationLinesInput>;
+
+export const ReservationStatusInput = z.object({
+  status: z.enum(['READY', 'PICKED_UP', 'CANCELLED']),
+});
+
+export type ReservationStatusInput = z.infer<typeof ReservationStatusInput>;
+
 export interface AvailabilitySlotDto {
   slotId: string;
   available: number;

@@ -1,5 +1,5 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
-import { MyReservationInput, ReservationDto } from '@bakery/contracts';
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { IdSchema, MyReservationInput, ReservationDto } from '@bakery/contracts';
 import { AuthGuard } from '../auth/auth.guard';
 import { Ctx } from '../auth/ctx.decorator';
 import type { RequestContext } from '../auth/request-context';
@@ -27,5 +27,13 @@ export class MyReservationsController {
   ): Promise<ReservationDto> {
     const { warnings: _warnings, ...dto } = await this.reservations.create(ctx, body, 'ONLINE', ctx.user!.id);
     return dto;
+  }
+
+  @Post(':id/cancel')
+  cancel(
+    @Ctx() ctx: RequestContext,
+    @Param('id', new ZodValidationPipe(IdSchema)) id: string,
+  ): Promise<ReservationDto> {
+    return this.reservations.cancelByCustomer(ctx, id);
   }
 }

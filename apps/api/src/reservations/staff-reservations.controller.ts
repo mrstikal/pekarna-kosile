@@ -1,10 +1,12 @@
-import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Put, Query, UseGuards } from '@nestjs/common';
 import {
   CreateReservationResultDto,
   IdSchema,
   ReservationDetailDto,
   ReservationDto,
+  ReservationLinesInput,
   ReservationListQuery,
+  ReservationStatusInput,
   StaffReservationInput,
 } from '@bakery/contracts';
 import { AuthGuard } from '../auth/auth.guard';
@@ -44,5 +46,23 @@ export class StaffReservationsController {
     @Body(new ZodValidationPipe(StaffReservationInput)) body: StaffReservationInput,
   ): Promise<CreateReservationResultDto> {
     return this.reservations.create(ctx, body, 'PHONE', ctx.user!.id);
+  }
+
+  @Put(':id/lines')
+  updateLines(
+    @Ctx() ctx: RequestContext,
+    @Param('id', new ZodValidationPipe(IdSchema)) id: string,
+    @Body(new ZodValidationPipe(ReservationLinesInput)) body: ReservationLinesInput,
+  ): Promise<ReservationDto> {
+    return this.reservations.updateLines(ctx, id, body);
+  }
+
+  @Post(':id/status')
+  changeStatus(
+    @Ctx() ctx: RequestContext,
+    @Param('id', new ZodValidationPipe(IdSchema)) id: string,
+    @Body(new ZodValidationPipe(ReservationStatusInput)) body: ReservationStatusInput,
+  ): Promise<ReservationDto> {
+    return this.reservations.changeStatus(ctx, id, body);
   }
 }
