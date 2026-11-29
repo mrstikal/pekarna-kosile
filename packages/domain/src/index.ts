@@ -9,4 +9,7 @@ export * from './types';
 export * from './recipes';
 export * from './capacity';
 export * from './packing';
+export * from './demand';
+export * from './planning';
+export * from './timeline';
 export * from './kosile.fixture';
