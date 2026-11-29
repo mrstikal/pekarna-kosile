@@ -11,12 +11,10 @@ export class RecipeBookService {
 
   async load(tenantId: string, tx?: Tx): Promise<RecipeBook> {
     const db = tx ?? this.db;
-    const [ingredientRows, intermediateRows, productRows, lineRows] = await Promise.all([
-      db.select().from(ingredients).where(eq(ingredients.tenantId, tenantId)),
-      db.select().from(intermediates).where(eq(intermediates.tenantId, tenantId)),
-      db.select().from(products).where(eq(products.tenantId, tenantId)),
-      db.select().from(recipeLines).where(eq(recipeLines.tenantId, tenantId)),
-    ]);
+    const ingredientRows = await db.select().from(ingredients).where(eq(ingredients.tenantId, tenantId));
+    const intermediateRows = await db.select().from(intermediates).where(eq(intermediates.tenantId, tenantId));
+    const productRows = await db.select().from(products).where(eq(products.tenantId, tenantId));
+    const lineRows = await db.select().from(recipeLines).where(eq(recipeLines.tenantId, tenantId));
 
     const book: RecipeBook = { ingredients: {}, intermediates: {}, products: {} };
 
