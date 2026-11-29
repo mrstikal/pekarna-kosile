@@ -8,6 +8,7 @@ import { DbModule } from './db/db.module';
 import { HealthModule } from './health/health.module';
 import { CostingModule } from './costing/costing.module';
 import { InventoryModule } from './inventory/inventory.module';
+import { JobsModule } from './jobs/jobs.module';
 import { MailModule } from './mail/mail.module';
 import { OperationsModule } from './operations/operations.module';
 import { PlanningModule } from './planning/planning.module';
@@ -31,6 +32,7 @@ import { TenancyModule } from './tenancy/tenancy.module';
     PlanningModule,
     ReservationsModule,
     StandingOrdersModule,
+    JobsModule,
     HealthModule,
   ],
 })

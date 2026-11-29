@@ -267,7 +267,7 @@ export class CyclesService {
     return items;
   }
 
-  async ensureDueCyclesClosed(tenantId: string): Promise<void> {
+  async ensureDueCyclesClosed(tenantId: string): Promise<number> {
     const settingsRows = await this.db
       .select()
       .from(tenantSettings)
@@ -275,10 +275,11 @@ export class CyclesService {
       .limit(1);
     const settingsRow = settingsRows[0];
     if (!settingsRow) {
-      return;
+      return 0;
     }
     const settings = this.tenantService.toOperationsSettings(settingsRow);
     const now = this.clock.business(settingsRow.timezone);
+    let closed = 0;
     for (let offset = 0; offset <= 2; offset += 1) {
       const deliveryDate = addDays(now.date, offset);
       if (!isMomentReached(now, cycleCloseMoment(deliveryDate, settings))) {
@@ -288,6 +289,8 @@ export class CyclesService {
         continue;
       }
       await this.closeCycle(tenantId, deliveryDate, null);
+      closed += 1;
     }
+    return closed;
   }
 }
