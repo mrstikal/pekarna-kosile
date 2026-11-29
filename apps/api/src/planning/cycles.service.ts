@@ -8,9 +8,9 @@ import {
   isMomentReached,
   isProducedOn,
 } from '@bakery/domain';
-import { orderCycles, planItems, tenantSettings } from '@bakery/db';
+import { orderCycles, planItems, purchaseOrders, tenantSettings } from '@bakery/db';
 import type { Db, Tx } from '@bakery/db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { ClockService } from '../common/clock.service';
 import { DB } from '../db/db.tokens';
 import { lockDays } from '../db/locks';
@@ -149,7 +149,71 @@ export class CyclesService {
         });
       }
       if (values.length > 0) {
-        await tx.insert(planItems).values(values);
+        const existingRows = await tx
+          .select({ date: planItems.date, productId: planItems.productId, waveId: planItems.waveId })
+          .from(planItems)
+          .where(
+            and(
+              eq(planItems.tenantId, tenantId),
+              inArray(planItems.date, [deliveryDate, nextDate]),
+            ),
+          );
+        const existingKeys = new Set(
+          existingRows.map((row) => `${row.date}|${row.productId}|${row.waveId}`),
+        );
+        const conflicts: (typeof planItems.$inferInsert)[] = [];
+        const fresh = values.filter((value) => {
+          if (existingKeys.has(`${value.date}|${value.productId}|${value.waveId}`)) {
+            conflicts.push(value);
+            return false;
+          }
+          return true;
+        });
+        if (fresh.length > 0) {
+          await tx.insert(planItems).values(fresh);
+        }
+        let reattributed = false;
+        for (const conflict of conflicts) {
+          if (conflict.date !== nextDate) {
+            continue;
+          }
+          reattributed = true;
+          await tx
+            .update(planItems)
+            .set({
+              cycleDeliveryDate: deliveryDate,
+              reservedQty: conflict.reservedQty ?? 0,
+              walkinQty: conflict.walkinQty ?? 0,
+              safetyQty: conflict.safetyQty ?? 0,
+              fillupQty: conflict.fillupQty ?? 0,
+              plannedQty: conflict.plannedQty ?? 0,
+            })
+            .where(
+              and(
+                eq(planItems.tenantId, tenantId),
+                eq(planItems.date, conflict.date),
+                eq(planItems.productId, conflict.productId),
+                eq(planItems.waveId, conflict.waveId),
+              ),
+            );
+        }
+        if (reattributed) {
+          const nextOrderRows = await tx
+            .select()
+            .from(purchaseOrders)
+            .where(
+              and(eq(purchaseOrders.tenantId, tenantId), eq(purchaseOrders.deliveryDate, nextDate)),
+            )
+            .limit(1);
+          const nextOrder = nextOrderRows[0];
+          if (!nextOrder || nextOrder.status === 'DRAFT') {
+            await this.purchaseOrders.refreshProposal(tx, tenantId, nextDate);
+          }
+          // A sent order cannot be amended. The duplicate delivery of the prep
+          // ingredients is the unavoidable consequence of sending D+1 before D;
+          // the D proposal keeps the normative B9.2 quantities so the prep on D
+          // is covered.
+        }
       }
 
       const [cycle] = await tx

@@ -7,7 +7,7 @@ import type {
   PurchaseOrderSummaryDto,
   ReceiveInput,
 } from '@bakery/contracts';
-import type { OrderIngredient } from '@bakery/domain';
+import type { OrderIngredient, OrderLineProposal } from '@bakery/domain';
 import { addDays, explodeProduct, explainOrderLine, orderCsv, proposeOrder } from '@bakery/domain';
 import {
   consumptionPostings,
@@ -48,16 +48,11 @@ export class PurchaseOrdersService {
     private readonly mail: MailService,
   ) {}
 
-  async createProposal(tx: Tx, tenantId: string, deliveryDate: string): Promise<OrderRow> {
-    const existing = await tx
-      .select()
-      .from(purchaseOrders)
-      .where(and(eq(purchaseOrders.tenantId, tenantId), eq(purchaseOrders.deliveryDate, deliveryDate)))
-      .limit(1);
-    if (existing[0]) {
-      return existing[0];
-    }
-
+  private async computeProposalLines(
+    tx: Tx,
+    tenantId: string,
+    deliveryDate: string,
+  ): Promise<{ proposal: OrderLineProposal[]; totalHalers: number }> {
     const settingsRows = await tx
       .select()
       .from(tenantSettings)
@@ -166,8 +161,21 @@ export class PurchaseOrdersService {
       incoming: incomingRaw,
       stockNow,
     });
-
     const totalHalers = proposal.reduce((total, line) => total + line.lineTotalHalers, 0);
+    return { proposal, totalHalers };
+  }
+
+  async createProposal(tx: Tx, tenantId: string, deliveryDate: string): Promise<OrderRow> {
+    const existing = await tx
+      .select()
+      .from(purchaseOrders)
+      .where(and(eq(purchaseOrders.tenantId, tenantId), eq(purchaseOrders.deliveryDate, deliveryDate)))
+      .limit(1);
+    if (existing[0]) {
+      return existing[0];
+    }
+
+    const { proposal, totalHalers } = await this.computeProposalLines(tx, tenantId, deliveryDate);
     const [order] = await tx
       .insert(purchaseOrders)
       .values({
@@ -195,6 +203,82 @@ export class PurchaseOrdersService {
       );
     }
     return order;
+  }
+
+  async refreshProposal(tx: Tx, tenantId: string, deliveryDate: string): Promise<void> {
+    const existing = await tx
+      .select()
+      .from(purchaseOrders)
+      .where(and(eq(purchaseOrders.tenantId, tenantId), eq(purchaseOrders.deliveryDate, deliveryDate)))
+      .limit(1);
+    const order = existing[0];
+    if (!order || order.status !== 'DRAFT') {
+      return;
+    }
+    const { proposal } = await this.computeProposalLines(tx, tenantId, deliveryDate);
+    const existingLines = await tx
+      .select()
+      .from(purchaseOrderLines)
+      .where(
+        and(
+          eq(purchaseOrderLines.tenantId, tenantId),
+          eq(purchaseOrderLines.purchaseOrderId, order.id),
+        ),
+      );
+    const computedByIngredient = new Map(proposal.map((line) => [line.ingredientId, line]));
+    for (const line of existingLines) {
+      const computed = computedByIngredient.get(line.ingredientId);
+      if (!computed) {
+        await tx.delete(purchaseOrderLines).where(eq(purchaseOrderLines.id, line.id));
+        continue;
+      }
+      computedByIngredient.delete(line.ingredientId);
+      const quantity = line.packs * computed.packSize;
+      await tx
+        .update(purchaseOrderLines)
+        .set({
+          needQty: computed.needQty,
+          projectedStock: computed.projectedStock,
+          safetyStock: computed.safetyStock,
+          packSize: computed.packSize,
+          packPriceHalers: computed.packPriceHalers,
+          quantity,
+          lineTotalHalers: line.packs * computed.packPriceHalers,
+        })
+        .where(eq(purchaseOrderLines.id, line.id));
+    }
+    const toInsert = [...computedByIngredient.values()];
+    if (toInsert.length > 0) {
+      await tx.insert(purchaseOrderLines).values(
+        toInsert.map((line) => ({
+          tenantId,
+          purchaseOrderId: order.id,
+          ingredientId: line.ingredientId,
+          needQty: line.needQty,
+          projectedStock: line.projectedStock,
+          safetyStock: line.safetyStock,
+          packs: line.packs,
+          packSize: line.packSize,
+          quantity: line.quantity,
+          packPriceHalers: line.packPriceHalers,
+          lineTotalHalers: line.lineTotalHalers,
+        })),
+      );
+    }
+    const allLines = await tx
+      .select({ lineTotalHalers: purchaseOrderLines.lineTotalHalers })
+      .from(purchaseOrderLines)
+      .where(
+        and(
+          eq(purchaseOrderLines.tenantId, tenantId),
+          eq(purchaseOrderLines.purchaseOrderId, order.id),
+        ),
+      );
+    const totalHalers = allLines.reduce((total, line) => total + line.lineTotalHalers, 0);
+    await tx
+      .update(purchaseOrders)
+      .set({ totalHalers })
+      .where(and(eq(purchaseOrders.tenantId, tenantId), eq(purchaseOrders.id, order.id)));
   }
 
   async list(tenantId: string, query: PurchaseOrderQuery, timezone: string): Promise<PurchaseOrderSummaryDto[]> {
