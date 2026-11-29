@@ -1,5 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { customers, pickupSlots, tenants, tenantSettings, users, waves } from '@bakery/db';
+import {
+  bakePrograms,
+  customers,
+  pickupSlots,
+  resources,
+  shifts,
+  tenants,
+  tenantSettings,
+  users,
+  waves,
+} from '@bakery/db';
 import type { Db } from '@bakery/db';
 import { hashPassword } from '../../src/auth/password';
 
@@ -108,4 +118,71 @@ export async function createBareTenant(
   }
 
   return { tenant, slug, slots: slotRows, waves: waveRows, users: userRows };
+}
+
+const RESOURCE_SPECS = [
+  { code: 'MIX_SPIRAL', name: 'Spirálový hnětač', kind: 'MIXER', capacityUnits: 45000, cycleMinutes: 20, efficiencyPermille: 700, sortOrder: 1 },
+  { code: 'MIX_PLANET', name: 'Planetární šlehač', kind: 'MIXER', capacityUnits: 10000, cycleMinutes: 15, efficiencyPermille: 700, sortOrder: 2 },
+  { code: 'OVEN_DECK', name: 'Etážová pec', kind: 'OVEN', capacityUnits: 80, cycleMinutes: 0, efficiencyPermille: 700, sortOrder: 3 },
+  { code: 'OVEN_ROT', name: 'Rotační pec', kind: 'OVEN', capacityUnits: 16, cycleMinutes: 0, efficiencyPermille: 700, sortOrder: 4 },
+  { code: 'FRYER', name: 'Pekařská fritéza', kind: 'FRYER', capacityUnits: 22, cycleMinutes: 0, efficiencyPermille: 700, sortOrder: 5 },
+  { code: 'LABOR', name: 'Pekaři', kind: 'LABOR', capacityUnits: 0, cycleMinutes: 0, efficiencyPermille: 850, sortOrder: 6 },
+  { code: 'DIVIDER', name: 'Dělička a tvarovačka', kind: 'OTHER', capacityUnits: 0, cycleMinutes: 0, efficiencyPermille: 700, sortOrder: 7 },
+  { code: 'PROOFER', name: 'Kynárna', kind: 'OTHER', capacityUnits: 0, cycleMinutes: 0, efficiencyPermille: 700, sortOrder: 8 },
+  { code: 'SHEETER', name: 'Laminovačka', kind: 'OTHER', capacityUnits: 0, cycleMinutes: 0, efficiencyPermille: 700, sortOrder: 9 },
+  { code: 'RETARDER', name: 'Retardér', kind: 'OTHER', capacityUnits: 0, cycleMinutes: 0, efficiencyPermille: 700, sortOrder: 10 },
+  { code: 'FRIDGE', name: 'Chladnička a mrazák', kind: 'OTHER', capacityUnits: 0, cycleMinutes: 0, efficiencyPermille: 700, sortOrder: 11 },
+];
+
+const PROGRAM_SPECS = [
+  { code: 'P_ROT_BILE', name: 'Bílé pečivo', resourceCode: 'OVEN_ROT', cycleMinutes: 25, sortOrder: 1 },
+  { code: 'P_ROT_SLADKE', name: 'Sladké pečivo', resourceCode: 'OVEN_ROT', cycleMinutes: 22, sortOrder: 2 },
+  { code: 'P_ROT_VANOCKA', name: 'Vánočky a mazance', resourceCode: 'OVEN_ROT', cycleMinutes: 40, sortOrder: 3 },
+  { code: 'P_ROT_BABOVKA', name: 'Bábovky', resourceCode: 'OVEN_ROT', cycleMinutes: 50, sortOrder: 4 },
+  { code: 'P_DECK_CHLEB', name: 'Chléb', resourceCode: 'OVEN_DECK', cycleMinutes: 55, sortOrder: 5 },
+  { code: 'P_DECK_BAGETA', name: 'Bagety', resourceCode: 'OVEN_DECK', cycleMinutes: 25, sortOrder: 6 },
+  { code: 'P_FRY_KOBLIHY', name: 'Koblihy', resourceCode: 'FRYER', cycleMinutes: 6, sortOrder: 7 },
+];
+
+const SHIFT_SPECS = [
+  { weekday: 1, startMinute: 210, endMinute: 660, bakers: 2 },
+  { weekday: 2, startMinute: 210, endMinute: 660, bakers: 2 },
+  { weekday: 3, startMinute: 210, endMinute: 660, bakers: 2 },
+  { weekday: 4, startMinute: 210, endMinute: 660, bakers: 2 },
+  { weekday: 5, startMinute: 210, endMinute: 660, bakers: 2 },
+  { weekday: 6, startMinute: 210, endMinute: 660, bakers: 2 },
+  { weekday: 1, startMinute: 660, endMinute: 900, bakers: 1 },
+  { weekday: 2, startMinute: 660, endMinute: 900, bakers: 1 },
+  { weekday: 3, startMinute: 660, endMinute: 900, bakers: 1 },
+  { weekday: 4, startMinute: 660, endMinute: 900, bakers: 1 },
+  { weekday: 5, startMinute: 660, endMinute: 900, bakers: 1 },
+];
+
+export async function insertOperationsFixture(db: Db, tenantId: string): Promise<Record<string, string>> {
+  const resourceRows = await db
+    .insert(resources)
+    .values(RESOURCE_SPECS.map((spec) => ({ tenantId, note: '', ...spec })))
+    .returning();
+  const byCode = new Map(resourceRows.map((row) => [row.code, row.id]));
+
+  const programRows = await db
+    .insert(bakePrograms)
+    .values(
+      PROGRAM_SPECS.map((spec) => ({
+        tenantId,
+        code: spec.code,
+        name: spec.name,
+        resourceId: byCode.get(spec.resourceCode)!,
+        cycleMinutes: spec.cycleMinutes,
+        sortOrder: spec.sortOrder,
+      })),
+    )
+    .returning();
+  for (const row of programRows) {
+    byCode.set(row.code, row.id);
+  }
+
+  await db.insert(shifts).values(SHIFT_SPECS.map((spec) => ({ tenantId, ...spec })));
+
+  return Object.fromEntries(byCode);
 }
