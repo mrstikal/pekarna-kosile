@@ -1,0 +1,8 @@
+code;name;resource_code;cycle_minutes;sort_order
+P_ROT_BILE;Bílé pečivo;OVEN_ROT;25;1
+P_ROT_SLADKE;Sladké pečivo;OVEN_ROT;22;2
+P_ROT_VANOCKA;Vánočky a mazance;OVEN_ROT;40;3
+P_ROT_BABOVKA;Bábovky;OVEN_ROT;50;4
+P_DECK_CHLEB;Chléb;OVEN_DECK;55;5
+P_DECK_BAGETA;Bagety;OVEN_DECK;25;6
+P_FRY_KOBLIHY;Koblihy;FRYER;6;7

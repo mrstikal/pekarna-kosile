@@ -1,0 +1,6 @@
+[00-zadani.md](00-zadani.md)  
+[01-specifikace-zakaznika.md](01-specifikace-zakaznika.md)  
+[02-analyza.md](02-analyza.md)  
+[03-rozhodnuti-o-realizaci.md](03-rozhodnuti-o-realizaci.md)  
+[04-vstupy-pro-realizaci.md](04-vstupy-pro-realizaci.md)  
+[zakladni-plan.md](zakladni-plan.md)  

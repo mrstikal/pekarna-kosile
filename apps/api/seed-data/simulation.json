@@ -1,0 +1,44 @@
+{
+  "$comment": "Parameters of the demo history simulation (IMPLEMENTATION_PLAN.md, section B17). Only keys listed in 'tunable' may be changed to make the plausibility checks pass.",
+  "tunable": ["walkinDemandFactor", "retailReservationsPerDay", "walkinNoise"],
+  "randomSeed": 20261129,
+  "historyDays": 90,
+  "futureDays": 14,
+  "retailCustomers": 240,
+  "onlineAccountShare": 0.33,
+  "retailReservationsPerDay": { "1": 38, "2": 38, "3": 38, "4": 38, "5": 48, "6": 55 },
+  "slotWeights": [0.30, 0.25, 0.20, 0.25],
+  "linesPerReservation": [[1, 0.4], [2, 0.4], [3, 0.2]],
+  "quantityRanges": { "ROLLS": [4, 12], "BREAD": [1, 2], "SWEET": [2, 6], "SEASONAL": [1, 2] },
+  "breadTwoPiecesShare": 0.3,
+  "productWeights": {
+    "ROHLIK": 30, "HOUSKA": 12, "KAISERKA": 6, "ROHLIK_CELOZRNNY": 5, "ROHLIK_SEZAM": 4, "DALAMANEK": 5, "ROHLIK_SYROVY": 5, "BULKA": 1,
+    "CHLEB_KONZUMNI": 14, "CHLEB_PULKA": 6, "CHLEB_ZITNY": 5, "CHLEB_KOSILE": 6, "CHLEB_PODMASLOVY": 3, "CHLEB_CELOZRNNY": 3, "BAGETA_SVETLA": 5, "BAGETA_TMAVA": 3,
+    "LOUPAK": 5, "CROISSANT": 6, "KOLAC_TVAROHOVY": 5, "KOLAC_MAKOVY": 4, "KOLAC_POVIDLOVY": 4, "BUCHTA_TVAROHOVA": 3, "PLETYNKA_MAK": 3, "SNEK_SKORICOVY": 4,
+    "KOBLIHA": 5, "BABOVKA": 1, "VANOCKA": 4, "MAZANEC": 3
+  },
+  "leadDays": [[0, 0.10], [1, 0.45], [2, 0.20], [3, 0.10], [5, 0.10], [7, 0.05]],
+  "seasonalLeadDays": [[1, 0.2], [3, 0.2], [7, 0.3], [14, 0.2], [21, 0.1]],
+  "specialDays": [
+    { "monthDay": "12-22", "productCode": "VANOCKA", "extraReservations": 25 },
+    { "monthDay": "12-23", "productCode": "VANOCKA", "extraReservations": 45 }
+  ],
+  "cancelShare": 0.04,
+  "noShowShare": 0.03,
+  "b2bNoShowShare": 0.0,
+  "walkinDemandFactor": 1.0,
+  "walkinNoise": 0.12,
+  "walkinNoiseClip": [0.6, 1.5],
+  "onlineShareStart": 0.10,
+  "onlineShareEnd": 0.40,
+  "stories": {
+    "butterPriceChangeDaysAgo": 21,
+    "tomorrowMorningBreadProduct": "CHLEB_KONZUMNI",
+    "tomorrowMorningBreadLeft": 3,
+    "lowStockIngredient": "MAK",
+    "lowStockBelowSafety": 500,
+    "noShowCustomerEmail": "zakaznik2@kosile.example",
+    "noShowCount": 2,
+    "pendingLinkRequest": { "email": "novak.pending@posta.example", "name": "Jiří Novák", "phoneOfExistingCustomerIndex": 5 }
+  }
+}

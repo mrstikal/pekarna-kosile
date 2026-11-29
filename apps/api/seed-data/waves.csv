@@ -1,0 +1,4 @@
+code;name;start;oven_start;ready;sort_order
+RANNI;Ranní;3:30;4:15;6:45;1
+DOPOLEDNI;Dopolední;6:45;6:45;8:45;2
+POLEDNI;Polední;8:45;9:15;12:30;3

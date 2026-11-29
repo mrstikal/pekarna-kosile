@@ -1,0 +1,39 @@
+{
+  "slug": "kosile",
+  "name": "Pekárna Košile",
+  "settings": {
+    "timezone": "Europe/Prague",
+    "openWeekdays": [1, 2, 3, 4, 5, 6],
+    "opening": "7:00",
+    "closing": "15:00",
+    "planCutoff": "16:00",
+    "orderReminder": "17:00",
+    "orderDeadline": "18:00",
+    "prepWindowStart": "12:30",
+    "prepWindowEnd": "15:00",
+    "sameDayLeadMinutes": 60,
+    "noShowGraceMinutes": 30,
+    "noShowBlockThreshold": 3,
+    "noShowWindowDays": 90,
+    "horizonDays": 14,
+    "seasonalHorizonDays": 30,
+    "onlineMaxLineQty": 30,
+    "onlineMaxTotalQty": 60,
+    "walkinSafetyPermille": 50,
+    "laborEfficiencyPermille": 850,
+    "targetMarginPermille": 200,
+    "supplierName": "Velkoobchod Zrnko (fiktivní)",
+    "supplierEmail": "objednavky@zrnko.example",
+    "contactPhone": "+420 601 100 100",
+    "address": "Pekařská 1, Košilov (fiktivní adresa)"
+  },
+  "users": [
+    { "email": "majitel@kosile.example", "password": "Kosile2026!", "role": "OWNER", "displayName": "Karel Košťál (majitel)" },
+    { "email": "prodavacka@kosile.example", "password": "Kosile2026!", "role": "STAFF", "displayName": "Jana Malá (prodavačka)" },
+    { "email": "pekar@kosile.example", "password": "Kosile2026!", "role": "BAKER", "displayName": "Petr Vlček (pekař)" },
+    { "email": "pekar2@kosile.example", "password": "Kosile2026!", "role": "BAKER", "displayName": "Tomáš Holub (pekař)" },
+    { "email": "zakaznik@kosile.example", "password": "Kosile2026!", "role": "CUSTOMER", "displayName": "Eva Svobodová", "customer": { "name": "Eva Svobodová", "phone": "+420602200201", "kind": "PERSON" } },
+    { "email": "zakaznik2@kosile.example", "password": "Kosile2026!", "role": "CUSTOMER", "displayName": "Martin Dvořák", "customer": { "name": "Martin Dvořák", "phone": "+420602200202", "kind": "PERSON" } },
+    { "email": "firma@kosile.example", "password": "Kosile2026!", "role": "CUSTOMER", "displayName": "Kavárna Na Rohu", "customerCode": "KAVARNA_NA_ROHU" }
+  ]
+}

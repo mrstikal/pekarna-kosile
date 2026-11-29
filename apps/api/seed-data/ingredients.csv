@@ -1,0 +1,37 @@
+code;name;unit;pack_size;pack_price_kc;min_order_packs;safety_stock;allergens;storage;is_purchased
+MOUKA_T530;Mouka pšeničná hladká světlá T530;g;25000;287,50;1;10000;1;DRY;1
+MOUKA_T1050;Mouka pšeničná chlebová T1050;g;25000;272,50;1;10000;1;DRY;1
+MOUKA_PS_CELO;Mouka pšeničná celozrnná;g;25000;337,50;1;5000;1;DRY;1
+MOUKA_ZIT_T960;Mouka žitná chlebová T960;g;25000;262,50;1;10000;1;DRY;1
+MOUKA_ZIT_CELO;Mouka žitná celozrnná;g;25000;350,00;1;3000;1;DRY;1
+DROZDI;Droždí čerstvé;g;1000;48,00;1;500;;CHILLED;1
+SUL;Sůl jedlá;g;25000;175,00;1;2000;;DRY;1
+CUKR;Cukr krupice;g;25000;525,00;1;3000;;DRY;1
+CUKR_MOUCKA;Cukr moučka;g;10000;260,00;1;1000;;DRY;1
+ZLEPSOVAK;Zlepšující přípravek do pečiva;g;10000;950,00;1;500;1|6;DRY;1
+KYPRICI_PRASEK;Kypřicí prášek;g;1000;90,00;1;200;;DRY;1
+OLEJ;Olej řepkový;ml;10000;460,00;1;2000;;DRY;1
+TUK_PEKARSKY;Pekařský tuk (margarín);g;10000;620,00;1;1000;;CHILLED;1
+MASLO;Máslo 82 %;g;5000;1095,00;1;2000;7;CHILLED;1
+MLEKO;Mléko polotučné;ml;10000;210,00;1;3000;7;CHILLED;1
+PODMASLI;Podmáslí;ml;10000;220,00;1;2000;7;CHILLED;1
+VEJCE;Vejce M;pcs;30;126,00;1;30;3;CHILLED;1
+TVAROH;Tvaroh pekařský;g;5000;525,00;1;2000;7;CHILLED;1
+MAK;Mák modrý mletý;g;5000;625,00;1;1500;;DRY;1
+POVIDLA;Povidla švestková;g;5000;360,00;1;1500;;DRY;1
+DZEM;Džem meruňkový pekařský;g;5000;340,00;1;1000;;DRY;1
+EIDAM;Sýr eidam strouhaný;g;2000;310,00;1;500;7;CHILLED;1
+KMIN;Kmín celý;g;1000;140,00;1;200;;DRY;1
+SEZAM;Sezam loupaný;g;1000;85,00;1;200;11;DRY;1
+SLUNECNICE;Slunečnicová semínka;g;1000;48,00;1;300;;DRY;1
+LEN;Lněné semínko;g;1000;45,00;1;200;;DRY;1
+DYNE;Dýňová semínka;g;1000;190,00;1;200;;DRY;1
+ROZINKY;Rozinky;g;1000;95,00;1;300;12;DRY;1
+MANDLE;Mandle plátky;g;1000;290,00;1;100;8;DRY;1
+SKORICE;Skořice mletá;g;1000;220,00;1;100;;DRY;1
+KAKAO;Kakao;g;1000;290,00;1;100;;DRY;1
+VANILKOVY_CUKR;Vanilkový cukr;g;1000;80,00;1;100;;DRY;1
+COKOLADA;Čokoláda na pečení 50 %;g;2500;600,00;1;300;6|7;DRY;1
+FRITOVACI_TUK;Fritovací tuk;g;10000;550,00;1;2000;;DRY;1
+SACEK;Papírový sáček;pcs;1000;450,00;1;200;;DRY;1
+VODA;Voda;ml;1000;0,10;1;0;;DRY;0

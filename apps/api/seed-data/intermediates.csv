@@ -1,0 +1,18 @@
+code;name;kind;yield_g;mixer_code
+K_ZITNY_KVAS;Žitný kvas;STARTER;4000;
+T_BILE;Těsto bílé (rohlíkové);DOUGH;16780;MIX_SPIRAL
+T_CELOZRNNE;Těsto celozrnné se semínky;DOUGH;18100;MIX_SPIRAL
+T_KONZUMNI;Těsto chlebové konzumní;DOUGH;16750;MIX_SPIRAL
+T_ZITNE;Těsto žitné kváskové;DOUGH;15760;MIX_SPIRAL
+T_KOSILE;Těsto kváskové Košile;DOUGH;15920;MIX_SPIRAL
+T_PODMASLOVE;Těsto podmáslové;DOUGH;16510;MIX_SPIRAL
+T_BAGETOVE;Těsto bagetové;DOUGH;17150;MIX_SPIRAL
+T_JEMNE;Těsto jemné kynuté;DOUGH;9100;MIX_PLANET
+T_CROISSANT;Těsto croissantové laminované;DOUGH;12100;MIX_PLANET
+T_KOBLIHOVE;Těsto koblihové;DOUGH;9100;MIX_PLANET
+T_VANOCKOVE;Těsto vánočkové;DOUGH;10310;MIX_PLANET
+T_BABOVKOVE;Těsto bábovkové;DOUGH;10800;MIX_PLANET
+N_TVAROHOVA;Náplň tvarohová;FILLING;5150;
+N_MAKOVA;Náplň maková;FILLING;4720;
+N_SKORICOVA;Náplň skořicová;FILLING;2650;
+N_DROBENKA;Drobenka;TOPPING;4000;

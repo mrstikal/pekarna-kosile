@@ -1,0 +1,29 @@
+code;name;category;weight_g;moc_kc;vat_permille;program_code;pieces_per_unit;labor_seconds;prep_labor_seconds;prep_day_before;is_basic;fill_up_allowed;online_reservable;season_from;season_to;waves;sort_order;description
+CHLEB_KONZUMNI;Chléb konzumní kmínový;BREAD;1000;62,00;120;P_DECK_CHLEB;1;78;0;0;1;0;1;;;RANNI|DOPOLEDNI|POLEDNI;10;Klasický pšenično-žitný chléb s kmínem, vedený na žitném kvasu.
+CHLEB_PULKA;Chléb konzumní – půlka;BREAD;500;36,00;120;P_DECK_CHLEB;2;59;0;0;1;0;1;;;RANNI|POLEDNI;20;Menší bochník konzumního chleba.
+CHLEB_ZITNY;Chléb žitný kváskový;BREAD;800;79,00;120;P_DECK_CHLEB;1;78;0;0;0;0;1;;;RANNI;30;Tmavý žitný chléb na kvasu, déle vydrží.
+CHLEB_KOSILE;Kváskový chléb Košile;BREAD;750;98,00;120;P_DECK_CHLEB;1;20;59;1;0;0;1;;;RANNI;40;Náš chléb s dlouhým vedením těsta přes noc. Těsto připravujeme den předem.
+CHLEB_PODMASLOVY;Chléb podmáslový;BREAD;900;69,00;120;P_DECK_CHLEB;1;78;0;0;0;0;1;;;DOPOLEDNI;50;Vláčný chléb s podmáslím.
+CHLEB_CELOZRNNY;Chléb celozrnný se semínky;BREAD;600;79,00;120;P_DECK_CHLEB;1;78;0;0;0;0;1;;;DOPOLEDNI;60;Celozrnný chléb se slunečnicí, lnem a dýňovým semínkem.
+BAGETA_SVETLA;Bageta světlá;BREAD;250;32,00;120;P_DECK_BAGETA;2;52;0;0;0;0;1;;;RANNI|DOPOLEDNI|POLEDNI;70;Křupavá bageta s dlouhým vedením těsta.
+BAGETA_TMAVA;Bageta tmavá se semínky;BREAD;250;38,00;120;P_DECK_BAGETA;2;52;0;0;0;0;1;;;DOPOLEDNI;80;Celozrnná bageta se semínky.
+ROHLIK;Rohlík tukový;ROLLS;43;5,90;120;P_ROT_BILE;22;10;0;0;1;1;1;;;RANNI|DOPOLEDNI|POLEDNI;90;Klasický tukový rohlík.
+ROHLIK_SEZAM;Rohlík sezamový;ROLLS;45;7,50;120;P_ROT_BILE;22;12;0;0;0;0;1;;;RANNI;100;Tukový rohlík se sezamem.
+ROHLIK_CELOZRNNY;Rohlík celozrnný;ROLLS;50;8,90;120;P_ROT_BILE;20;12;0;0;0;0;1;;;RANNI;110;Rohlík z celozrnného těsta se semínky.
+HOUSKA;Houska;ROLLS;55;6,90;120;P_ROT_BILE;26;10;0;0;1;1;1;;;RANNI|DOPOLEDNI|POLEDNI;120;Pletená houska.
+KAISERKA;Kaiserka;ROLLS;60;7,90;120;P_ROT_BILE;24;12;0;0;0;0;1;;;RANNI;130;Vídeňská kaiserka.
+DALAMANEK;Dalamánek;ROLLS;70;9,90;120;P_ROT_BILE;20;12;0;0;0;0;1;;;RANNI;140;Tmavé pečivo s kmínem.
+ROHLIK_SYROVY;Sýrový rohlík;ROLLS;75;17,00;120;P_ROT_BILE;18;16;0;0;0;0;1;;;DOPOLEDNI;150;Rohlík zapečený s eidamem.
+BULKA;Bulka hamburgerová;ROLLS;80;14,00;120;P_ROT_BILE;20;12;0;0;0;0;1;;;RANNI;160;Měkká bulka se sezamem, hlavně pro bistra.
+LOUPAK;Loupák;SWEET;70;14,00;120;P_ROT_SLADKE;20;33;0;0;0;0;1;;;RANNI;170;Máslový loupák z jemného těsta.
+CROISSANT;Croissant máslový;SWEET;70;39,00;120;P_ROT_SLADKE;15;7;52;1;0;0;1;;;RANNI;180;Laminovaný máslový croissant. Těsto připravujeme den předem.
+KOLAC_TVAROHOVY;Koláč tvarohový;SWEET;80;24,00;120;P_ROT_SLADKE;24;59;0;0;0;0;1;;;DOPOLEDNI;190;Kynutý koláč s tvarohem a drobenkou.
+KOLAC_MAKOVY;Koláč makový;SWEET;80;24,00;120;P_ROT_SLADKE;24;59;0;0;0;0;1;;;DOPOLEDNI;200;Kynutý koláč s mákem a drobenkou.
+KOLAC_POVIDLOVY;Koláč povidlový;SWEET;80;24,00;120;P_ROT_SLADKE;24;59;0;0;0;0;1;;;DOPOLEDNI;210;Kynutý koláč se švestkovými povidly.
+BUCHTA_TVAROHOVA;Buchta tvarohová;SWEET;100;26,00;120;P_ROT_SLADKE;20;59;0;0;0;0;1;;;DOPOLEDNI;220;Pečená buchta s tvarohovou náplní.
+PLETYNKA_MAK;Pletýnka s mákem;SWEET;80;19,00;120;P_ROT_SLADKE;18;52;0;0;0;0;1;;;DOPOLEDNI;230;Pletýnka z jemného těsta s makovou náplní.
+SNEK_SKORICOVY;Šnek skořicový;SWEET;90;32,00;120;P_ROT_SLADKE;15;46;0;0;0;0;1;;;DOPOLEDNI;240;Skořicový šnek s máslem.
+KOBLIHA;Kobliha meruňková;SWEET;75;24,00;120;P_FRY_KOBLIHY;1;39;0;0;0;0;1;;;RANNI;250;Smažená kobliha s meruňkovým džemem.
+BABOVKA;Bábovka mramorová;SWEET;600;149,00;120;P_ROT_BABOVKA;8;117;0;0;0;0;1;;;POLEDNI;260;Třená mramorová bábovka s čokoládovou polevou.
+VANOCKA;Vánočka;SEASONAL;500;159,00;120;P_ROT_VANOCKA;6;234;0;0;0;0;1;11-15;12-23;POLEDNI;270;Pletená vánočka s rozinkami a mandlemi.
+MAZANEC;Mazanec;SEASONAL;400;129,00;120;P_ROT_VANOCKA;8;156;0;0;0;0;1;03-01;04-30;POLEDNI;280;Velikonoční mazanec.

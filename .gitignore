@@ -1,0 +1,19 @@
+# dependencies and build output
+node_modules/
+dist/
+.next/
+coverage/
+*.tsbuildinfo
+*.log
+
+# local configuration and secrets
+.env
+infra/rosti/.env
+
+# runtime state
+.autopilot/
+pgsql-data/
+
+# test artifacts
+apps/web/test-results/
+apps/web/playwright-report/

@@ -1,0 +1,12 @@
+code;name;kind;capacity_units;cycle_minutes;efficiency_permille;note;sort_order
+MIX_SPIRAL;Spirálový hnětač;MIXER;45000;20;700;Nádoba 60 l, hlavní hnětač na chlebová a bílá těsta;1
+MIX_PLANET;Planetární šlehač;MIXER;10000;15;700;Nádoba 20–30 l, sladká a jemná těsta;2
+OVEN_DECK;Etážová pec;OVEN;80;0;700;3 etáže; kapacita v místech pro chléb 800 g;3
+OVEN_ROT;Rotační pec;OVEN;16;0;700;1 vozík, 16 plechů 60 × 80 cm; kapacita v plechách;4
+FRYER;Pekařská fritéza;FRYER;22;0;700;Vana 60 × 40 cm; kapacita v kusech na dávku;5
+LABOR;Pekaři;LABOR;0;0;850;Kapacita podle směn;6
+DIVIDER;Dělička a tvarovačka;OTHER;0;0;700;Neplánuje se (zahrnuto v pracnosti);7
+PROOFER;Kynárna;OTHER;0;0;700;Neplánuje se (zahrnuto v době vlny);8
+SHEETER;Laminovačka;OTHER;0;0;700;Neplánuje se (zahrnuto v pracnosti přípravy);9
+RETARDER;Retardér;OTHER;0;0;700;Neplánuje se (těsto den předem);10
+FRIDGE;Chladnička a mrazák;OTHER;0;0;700;Sklad surovin;11
