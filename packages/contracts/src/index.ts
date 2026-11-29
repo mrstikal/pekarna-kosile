@@ -4,3 +4,4 @@ export * from './meta';
 export * from './catalog';
 export * from './operations';
 export * from './customers';
+export * from './reservations';

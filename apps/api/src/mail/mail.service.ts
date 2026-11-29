@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { Db } from '@bakery/db';
+import type { Db, Tx } from '@bakery/db';
 import { emailOutbox } from '@bakery/db';
 import { ClockService } from '../common/clock.service';
 import { APP_CONFIG } from '../config';
@@ -26,7 +26,7 @@ export class MailService {
     private readonly clock: ClockService,
   ) {}
 
-  async send(input: SendMailInput): Promise<void> {
+  async send(input: SendMailInput, tx?: Tx): Promise<void> {
     if (this.suppressed) {
       return;
     }
@@ -44,7 +44,8 @@ export class MailService {
       deliveredAt = this.clock.now();
     }
 
-    await this.db.insert(emailOutbox).values({
+    const db = tx ?? this.db;
+    await db.insert(emailOutbox).values({
       tenantId: input.tenantId,
       toAddress: input.to,
       subject: input.subject,
