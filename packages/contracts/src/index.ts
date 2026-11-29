@@ -6,3 +6,4 @@ export * from './operations';
 export * from './customers';
 export * from './reservations';
 export * from './standing-orders';
+export * from './inventory';

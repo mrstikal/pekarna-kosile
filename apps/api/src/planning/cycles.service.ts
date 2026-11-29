@@ -14,6 +14,7 @@ import { and, eq } from 'drizzle-orm';
 import { ClockService } from '../common/clock.service';
 import { DB } from '../db/db.tokens';
 import { lockDays } from '../db/locks';
+import { PurchaseOrdersService } from '../inventory/purchase-orders.service';
 import { TenantService } from '../tenancy/tenant.service';
 import { DemandService } from './demand.service';
 import { PlanContextService } from './plan-context.service';
@@ -28,6 +29,7 @@ export class CyclesService {
     private readonly planContext: PlanContextService,
     private readonly clock: ClockService,
     private readonly tenantService: TenantService,
+    private readonly purchaseOrders: PurchaseOrdersService,
   ) {}
 
   async isClosed(tenantId: string, deliveryDate: string, tx?: Tx): Promise<boolean> {
@@ -159,6 +161,7 @@ export class CyclesService {
           closedByUserId: userId,
         })
         .returning();
+      await this.purchaseOrders.createProposal(tx, tenantId, deliveryDate);
       return cycle;
     });
   }
