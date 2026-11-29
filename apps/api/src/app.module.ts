@@ -3,8 +3,10 @@ import { AuthModule } from './auth/auth.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { CommonModule } from './common/common.module';
 import { CustomersModule } from './customers/customers.module';
+import { DashboardModule } from './dashboard/dashboard.module';
 import { DbModule } from './db/db.module';
 import { HealthModule } from './health/health.module';
+import { CostingModule } from './costing/costing.module';
 import { InventoryModule } from './inventory/inventory.module';
 import { MailModule } from './mail/mail.module';
 import { OperationsModule } from './operations/operations.module';
@@ -24,6 +26,8 @@ import { TenancyModule } from './tenancy/tenancy.module';
     CustomersModule,
     MailModule,
     InventoryModule,
+    CostingModule,
+    DashboardModule,
     PlanningModule,
     ReservationsModule,
     StandingOrdersModule,
