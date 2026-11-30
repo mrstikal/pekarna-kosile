@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui';
+import { useBasket } from '@/lib/basket';
 import { useLogout, useMe } from '@/lib/queries/auth';
 import { useMeta } from '@/lib/queries/meta';
 
@@ -12,6 +13,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
   const meta = useMeta();
   const me = useMe();
   const logout = useLogout();
+  const basket = useBasket(slug);
   const router = useRouter();
 
   const handleLogout = () => {
@@ -34,6 +36,26 @@ export function PublicLayout({ children }: { children: ReactNode }) {
             >
               Nabídka
             </Link>
+            <Link
+              href={`/${slug}/pravidla`}
+              className="flex min-h-11 items-center rounded-md px-3 text-base text-brand-700 hover:bg-brand-50"
+            >
+              Pravidla
+            </Link>
+            <Link
+              href={`/${slug}/kosik`}
+              className="flex min-h-11 items-center rounded-md px-3 text-base text-brand-700 hover:bg-brand-50"
+            >
+              Košík ({basket.count})
+            </Link>
+            {me.data?.role === 'CUSTOMER' ? (
+              <Link
+                href={`/${slug}/moje-rezervace`}
+                className="flex min-h-11 items-center rounded-md px-3 text-base text-brand-700 hover:bg-brand-50"
+              >
+                Moje rezervace
+              </Link>
+            ) : null}
             {me.data ? (
               <>
                 <span className="px-2 text-base text-neutral-700">{me.data.displayName}</span>
