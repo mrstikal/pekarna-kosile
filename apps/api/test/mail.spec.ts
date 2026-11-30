@@ -1,7 +1,11 @@
 import { INestApplication } from '@nestjs/common';
 import { emailOutbox } from '@bakery/db';
 import { and, eq } from 'drizzle-orm';
+import { APP_CONFIG } from '../src/config';
+import type { AppConfig } from '../src/config';
+import { ClockService } from '../src/common/clock.service';
 import { MailService } from '../src/mail/mail.service';
+import * as smtp from '../src/mail/smtp';
 import { orderToSupplier, reservationConfirmed } from '../src/mail/templates';
 import { createTestApp } from './helpers/app';
 import { closeTestDb, getTestDb } from './helpers/db';
@@ -66,6 +70,74 @@ describe('mail', () => {
       .from(emailOutbox)
       .where(and(eq(emailOutbox.tenantId, tenantId), eq(emailOutbox.subject, 'Potlačená zpráva')));
     expect(rows).toHaveLength(0);
+  });
+
+  it('queues an SMTP message and delivers it, including a later retry', async () => {
+    const config = app.get<AppConfig>(APP_CONFIG);
+    const smtpMail = new MailService(
+      db,
+      { ...config, MAIL_TRANSPORT: 'smtp' },
+      app.get(ClockService),
+    );
+    const sendMail = jest.fn().mockResolvedValue({});
+    const transport = jest
+      .spyOn(smtp, 'getSmtpTransport')
+      .mockReturnValue({ sendMail } as never);
+    try {
+      const id = await smtpMail.queue({
+        tenantId,
+        to: 'queued@example.com',
+        subject: 'Fronta SMTP',
+        body: 'Tělo',
+        kind: 'test',
+      });
+      expect(id).not.toBeNull();
+      expect(await smtpMail.deliverQueued(id!)).toBe(true);
+      const [delivered] = await db.select().from(emailOutbox).where(eq(emailOutbox.id, id!));
+      expect(delivered.deliveredAt).not.toBeNull();
+      expect(sendMail).toHaveBeenCalledTimes(1);
+
+      const retryId = await smtpMail.queue({
+        tenantId,
+        to: 'retry@example.com',
+        subject: 'Opakování SMTP',
+        body: 'Tělo',
+        kind: 'test',
+      });
+      await db
+        .update(emailOutbox)
+        .set({ createdAt: new Date(Date.now() - 2 * 60 * 1000) })
+        .where(eq(emailOutbox.id, retryId!));
+      sendMail.mockRejectedValueOnce(new Error('SMTP down'));
+      expect(await smtpMail.retryUndelivered(tenantId)).toBe(0);
+      expect(await smtpMail.retryUndelivered(tenantId)).toBe(1);
+      const [retried] = await db.select().from(emailOutbox).where(eq(emailOutbox.id, retryId!));
+      expect(retried.deliveredAt).not.toBeNull();
+
+      const boundedId = await smtpMail.queue({
+        tenantId,
+        to: 'bounded@example.com',
+        subject: 'Trvale nedoručitelný SMTP',
+        body: 'Tělo',
+        kind: 'test',
+      });
+      await db
+        .update(emailOutbox)
+        .set({ createdAt: new Date(Date.now() - 2 * 60 * 1000) })
+        .where(eq(emailOutbox.id, boundedId!));
+      sendMail.mockRejectedValue(new Error('permanent failure'));
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        expect(await smtpMail.retryUndelivered(tenantId)).toBe(0);
+      }
+      const callsAfterLimit = sendMail.mock.calls.length;
+      expect(await smtpMail.retryUndelivered(tenantId)).toBe(0);
+      expect(sendMail.mock.calls.length).toBe(callsAfterLimit);
+      const [bounded] = await db.select().from(emailOutbox).where(eq(emailOutbox.id, boundedId!));
+      expect(bounded.deliveryAttempts).toBe(3);
+      expect(bounded.deliveredAt).toBeNull();
+    } finally {
+      transport.mockRestore();
+    }
   });
 
   it('renders the reservation confirmation with number, items, total and payment note', () => {

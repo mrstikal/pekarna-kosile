@@ -11,6 +11,7 @@ import { DB } from '../db/db.tokens';
 import { DemoService } from '../demo/demo.service';
 import { ConsumptionService } from '../inventory/consumption.service';
 import { RemindersService } from '../inventory/reminders.service';
+import { MailService } from '../mail/mail.service';
 import { CyclesService } from '../planning/cycles.service';
 import { ReservationsService } from '../reservations/reservations.service';
 import { MaterializerService } from '../standing-orders/materializer.service';
@@ -35,6 +36,7 @@ export class JobsService {
     private readonly reminders: RemindersService,
     private readonly materializer: MaterializerService,
     private readonly jobRuns: JobRunsService,
+    private readonly mail: MailService,
     private readonly demo: DemoService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
@@ -68,6 +70,7 @@ export class JobsService {
       noShows: 0,
       consumption: 0,
       reminders: 0,
+      retriedMails: 0,
       standingOrders: 0,
       demoReset: 0,
     };
@@ -113,6 +116,13 @@ export class JobsService {
         });
       } catch (error) {
         this.logger.error(`Materializace stálých objednávek selhala pro ${tenant.id}: ${String(error)}`);
+      }
+    }
+    for (const tenant of scopes) {
+      try {
+        counts.retriedMails += await this.mail.retryUndelivered(tenant.id);
+      } catch (error) {
+        this.logger.error(`Opakované odeslání e-mailů selhalo pro ${tenant.id}: ${String(error)}`);
       }
     }
 

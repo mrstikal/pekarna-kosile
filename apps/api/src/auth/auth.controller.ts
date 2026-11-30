@@ -10,9 +10,8 @@ import { AuthGuard, COOKIE_NAME } from './auth.guard';
 import { AuthService } from './auth.service';
 import type { RequestContext, RequestWithContext, UserRow } from './request-context';
 import { Ctx } from './ctx.decorator';
+import { clearSessionCookie, setSessionCookie } from './session-cookie';
 import { SessionService } from './session.service';
-
-const SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 @Controller('t/:slug/auth')
 export class AuthController {
@@ -21,16 +20,6 @@ export class AuthController {
     private readonly sessions: SessionService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
-
-  private cookieOptions() {
-    return {
-      httpOnly: true,
-      sameSite: 'lax' as const,
-      secure: this.config.SESSION_COOKIE_SECURE,
-      path: '/',
-      maxAge: SESSION_MAX_AGE_MS,
-    };
-  }
 
   @Post('login')
   @HttpCode(200)
@@ -42,7 +31,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<MeDto> {
     const result = await this.auth.login(ctx.tenant, body);
-    res.cookie(COOKIE_NAME, result.token, this.cookieOptions());
+    setSessionCookie(res, this.config, result.token);
     return result.me;
   }
 
@@ -55,7 +44,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<MeDto> {
     const result = await this.auth.register(ctx.tenant, body);
-    res.cookie(COOKIE_NAME, result.token, this.cookieOptions());
+    setSessionCookie(res, this.config, result.token);
     return result.me;
   }
 
@@ -67,8 +56,7 @@ export class AuthController {
     if (token) {
       await this.sessions.revoke(token);
     }
-    const { maxAge, ...options } = this.cookieOptions();
-    res.clearCookie(COOKIE_NAME, options);
+    clearSessionCookie(res, this.config);
   }
 
   @Get('me')

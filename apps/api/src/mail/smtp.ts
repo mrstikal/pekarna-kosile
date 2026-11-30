@@ -11,6 +11,9 @@ export function getSmtpTransport(config: AppConfig): Transporter {
       port: Number(config.SMTP_PORT) || 587,
       secure: Number(config.SMTP_PORT) === 465,
       auth: config.SMTP_USER ? { user: config.SMTP_USER, pass: config.SMTP_PASSWORD } : undefined,
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 30_000,
     });
   }
   return transport;

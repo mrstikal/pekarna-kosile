@@ -286,7 +286,7 @@ export class ZodValidationPipe<T> implements PipeTransform<unknown, T> {
 **A7.4 Tenancy, authentication and roles** (`src/auth/`, `src/tenancy/`).
 - **`TenantGuard`** resolves `req.params.slug` to a tenant together with its `tenant_settings`. An unknown slug returns 404 `NOT_FOUND`. It stores `req.tenant`.
 - **`AuthGuard`** reads the cookie `bakery_sid`, hashes it (sha256 hex) and loads a valid session (`expires_at > now`) together with its active user. The user must belong to `req.tenant`; otherwise the guard returns 401. It stores `req.user`.
-  - **Sliding expiry:** when `last_seen_at` is older than 1 hour, update `last_seen_at` and set `expires_at = now + 30 days`.
+  - **Sliding expiry:** when `last_seen_at` is older than 1 hour, update `last_seen_at` and set `expires_at = now + 30 days`; the authenticated response also renews the browser cookie with the same 30-day `maxAge`.
 - **`RolesGuard`** reads the metadata of `@Roles(...roles)` (`SetMetadata('roles', roles)`) and returns 403 `FORBIDDEN` when the user's role is not listed.
 - **Guard usage on controllers:**
   - Public routes: `@UseGuards(TenantGuard)`.
@@ -836,6 +836,7 @@ Every change writes a `reservation_events` row with `type` = the new status (or 
 
 **B8.6 E-mails** (`MailService`, `src/mail/`).
 - `send({ tenantId, to, subject, body, kind, relatedId })` always inserts an `email_outbox` row.
+- A caller whose database work must not fail because of an external mail outage may use `queue(input, tx?)` to insert the outbox row transactionally and attempt SMTP delivery after the commit. The jobs tick retries undelivered SMTP rows with a bounded `delivery_attempts` counter (at most three attempts).
 - With `MAIL_TRANSPORT=smtp` it also sends through nodemailer and sets `delivered_at`.
 - `mailService.suppressed = true` skips everything; the simulation uses it.
 - **Templates** (`templates.ts`): plain-text Czech functions returning `{ subject, body }`.

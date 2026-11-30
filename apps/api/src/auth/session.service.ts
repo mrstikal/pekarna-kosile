@@ -31,7 +31,7 @@ export class SessionService {
     return token;
   }
 
-  async resolve(rawToken: string, tenantId: string): Promise<{ user: UserRow } | null> {
+  async resolve(rawToken: string, tenantId: string): Promise<{ user: UserRow; renewed: boolean } | null> {
     const now = this.clock.now();
     const rows = await this.db
       .select({ session: sessions, user: users })
@@ -45,14 +45,15 @@ export class SessionService {
       return null;
     }
 
-    if (now.getTime() - row.session.lastSeenAt.getTime() > SLIDING_REFRESH_MS) {
+    const renewed = now.getTime() - row.session.lastSeenAt.getTime() > SLIDING_REFRESH_MS;
+    if (renewed) {
       await this.db
         .update(sessions)
         .set({ lastSeenAt: now, expiresAt: new Date(now.getTime() + SESSION_MAX_AGE_MS) })
         .where(eq(sessions.id, row.session.id));
     }
 
-    return { user: row.user };
+    return { user: row.user, renewed };
   }
 
   async revoke(rawToken: string): Promise<void> {

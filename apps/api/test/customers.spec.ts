@@ -1,6 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { emailOutbox, reservations } from '@bakery/db';
+import { customerLinkRequests, emailOutbox, reservations, users } from '@bakery/db';
 import { and, eq } from 'drizzle-orm';
 import { ClockService } from '../src/common/clock.service';
 import { login } from './helpers/auth';
@@ -198,6 +198,49 @@ describe('customers', () => {
       .send({})
       .expect(409);
     expect(response.body.error.code).toBe('INVALID_TRANSITION');
+  });
+
+  it('commits the approval together with its queued notification', async () => {
+    const customer = await request(app.getHttpServer())
+      .post(`/api/t/${slug}/customers`)
+      .set('Cookie', ownerCookie)
+      .send({ name: 'Fronta e-mailů', phone: '731 555 333', kind: 'PERSON' })
+      .expect(201);
+    const email = 'queued.link@example.com';
+    await request(app.getHttpServer())
+      .post(`/api/t/${slug}/auth/register`)
+      .send({ name: 'Fronta', email, phone: '731 555 333', password: 'Test1234!', consent: true })
+      .expect(201);
+    const list = await request(app.getHttpServer())
+      .get(`/api/t/${slug}/customer-link-requests?status=PENDING`)
+      .set('Cookie', ownerCookie)
+      .expect(200);
+    const pending = list.body.find(
+      (item: { customer: { id: string } }) => item.customer.id === customer.body.id,
+    );
+    await request(app.getHttpServer())
+      .post(`/api/t/${slug}/customer-link-requests/${pending.id}/approve`)
+      .set('Cookie', ownerCookie)
+      .send({})
+      .expect(201);
+
+    const requestRows = await db
+      .select()
+      .from(customerLinkRequests)
+      .where(eq(customerLinkRequests.id, pending.id));
+    expect(requestRows[0].status).toBe('APPROVED');
+    const userRows = await db
+      .select()
+      .from(users)
+      .where(and(eq(users.tenantId, tenantId), eq(users.email, email)));
+    expect(userRows[0].customerId).toBe(customer.body.id);
+    const queuedRows = await db
+      .select()
+      .from(emailOutbox)
+      .where(and(eq(emailOutbox.tenantId, tenantId), eq(emailOutbox.relatedId, pending.id)));
+    expect(queuedRows).toHaveLength(1);
+    expect(queuedRows[0].kind).toBe('linkApproved');
+    expect(queuedRows[0].deliveredAt).toBeNull();
   });
 
   it('forbids the BAKER role', async () => {

@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { check, integer, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { tenants } from './platform';
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
@@ -19,6 +19,7 @@ export const emailOutbox = pgTable(
     transport: text('transport').notNull(),
     createdAt: ts('created_at').notNull().defaultNow(),
     deliveredAt: ts('delivered_at'),
+    deliveryAttempts: integer('delivery_attempts').notNull().default(0),
   },
   (t) => [check('email_outbox_transport_ck', sql`${t.transport} in ('outbox', 'smtp')`)],
 );

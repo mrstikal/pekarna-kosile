@@ -1,8 +1,9 @@
 import { Controller, Get, INestApplication, UseGuards } from '@nestjs/common';
 import request from 'supertest';
-import { customers, customerLinkRequests, tenants } from '@bakery/db';
+import { customers, customerLinkRequests, sessions, tenants } from '@bakery/db';
 import { eq } from 'drizzle-orm';
 import { AuthGuard } from '../src/auth/auth.guard';
+import { hashToken } from '../src/auth/password';
 import { Roles } from '../src/auth/roles.decorator';
 import { RolesGuard } from '../src/auth/roles.guard';
 import { TenantGuard } from '../src/tenancy/tenant.guard';
@@ -58,6 +59,34 @@ describe('auth', () => {
     expect(cookie).toContain('SameSite=Lax');
     expect(response.body.email).toBe('owner@test.example');
     expect(response.body.role).toBe('OWNER');
+  });
+
+  it('renews the browser cookie when sliding expiry extends the session', async () => {
+    const loginResponse = await request(app.getHttpServer())
+      .post(`/api/t/${slug}/auth/login`)
+      .send({ email: 'owner@test.example', password: 'Test1234!' })
+      .expect(200);
+    const cookie = (loginResponse.headers['set-cookie'] as unknown as string[])[0].split(';')[0];
+    const token = cookie.slice('bakery_sid='.length);
+    const [session] = await db
+      .select()
+      .from(sessions)
+      .where(eq(sessions.tokenHash, hashToken(token)))
+      .limit(1);
+    await db
+      .update(sessions)
+      .set({ lastSeenAt: new Date(Date.now() - 2 * 60 * 60 * 1000) })
+      .where(eq(sessions.id, session.id));
+
+    const response = await request(app.getHttpServer())
+      .get(`/api/t/${slug}/auth/me`)
+      .set('Cookie', cookie)
+      .expect(200);
+    const refreshed = (response.headers['set-cookie'] as unknown as string[] | undefined) ?? [];
+    expect(refreshed.join(';')).toContain('Max-Age=2592000');
+
+    const [after] = await db.select().from(sessions).where(eq(sessions.id, session.id));
+    expect(after.expiresAt.getTime()).toBeGreaterThan(Date.now() + 29 * 24 * 60 * 60 * 1000);
   });
 
   it('rejects a wrong password', async () => {

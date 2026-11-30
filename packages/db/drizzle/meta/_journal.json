@@ -15,6 +15,13 @@
       "when": 1795975194453,
       "tag": "0001_e05",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796062158403,
+      "tag": "0002_e27_mail_retry",
+      "breakpoints": true
     }
   ]
 }

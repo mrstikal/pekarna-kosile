@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Dialog } from '@/components/ui';
 import { apiFetch } from '@/lib/api';
@@ -12,40 +12,89 @@ interface DemoStatus {
   running: boolean;
   lastFinishedAt: string | null;
   lastError: string | null;
+  resetId: string | null;
 }
 
 export function DemoBanner() {
   const { slug } = useParams<{ slug: string }>();
   const router = useRouter();
+  const pathname = usePathname();
   const meta = useMeta();
   const me = useMe();
   const [running, setRunning] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const started = useRef(false);
+  const startedResetId = useRef<string | null>(null);
+  const observedResetId = useRef<string | null>(null);
+  const storedResetId = useRef<string | null>(null);
+  const redirected = useRef(false);
+  const storageKey = `demo-reset:${slug}`;
+
+  useEffect(() => {
+    storedResetId.current = window.sessionStorage.getItem(storageKey);
+  }, [storageKey]);
 
   const start = useMutation({
     mutationFn: () => apiFetch<{ resetId: string }>(slug, '/demo/reset', { method: 'POST' }),
-    onSuccess: () => {
-      started.current = true;
+    onSuccess: (data) => {
+      startedResetId.current = data.resetId;
+      redirected.current = false;
       setRunning(true);
       setConfirmOpen(false);
     },
   });
 
+  const demoMode = Boolean(meta.data?.demoMode);
   const status = useQuery({
     queryKey: [slug, 'demo-reset-status'],
     queryFn: () => apiFetch<DemoStatus>(slug, '/demo/reset-status'),
-    enabled: running,
-    refetchInterval: running ? 5000 : false,
+    enabled: demoMode,
+    refetchInterval: (query) =>
+      query.state.data?.running || running ? 5000 : 30000,
   });
+  const isRunning = running || status.data?.running === true;
 
   useEffect(() => {
-    if (started.current && running && status.data && !status.data.running) {
+    if (!status.data?.running || !status.data.resetId) {
+      return;
+    }
+    observedResetId.current = status.data.resetId;
+    redirected.current = false;
+    window.sessionStorage.setItem(storageKey, status.data.resetId);
+  }, [status.data, storageKey]);
+
+  useEffect(() => {
+    if (!status.data || status.data.running || redirected.current) {
+      return;
+    }
+    if (status.data.lastError) {
+      startedResetId.current = null;
+      observedResetId.current = null;
+      storedResetId.current = null;
+      window.sessionStorage.removeItem(storageKey);
+      setRunning(false);
+      return;
+    }
+    if (me.data?.role !== 'OWNER' || !pathname?.includes('/sprava')) {
+      return;
+    }
+    const resetId = status.data.resetId;
+    if (
+      resetId !== null &&
+      (resetId === startedResetId.current ||
+        resetId === observedResetId.current ||
+        resetId === storedResetId.current)
+    ) {
+      redirected.current = true;
+      startedResetId.current = null;
+      observedResetId.current = null;
+      storedResetId.current = null;
+      window.sessionStorage.removeItem(storageKey);
+      setRunning(false);
       router.push(`/${slug}/prihlaseni`);
     }
-  }, [router, running, slug, status.data]);
+  }, [me.data?.role, pathname, router, slug, status.data, storageKey]);
 
-  if (!meta.data?.demoMode) {
+  if (!demoMode) {
     return null;
   }
 
@@ -53,7 +102,7 @@ export function DemoBanner() {
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-warn-600 bg-amber-50 px-4 py-2 text-base text-warn-600">
       <span>Demo – fiktivní data. Data se každou noc ve 2:00 obnovují.</span>
       {me.data?.role === 'OWNER' ? (
-        running ? (
+        isRunning ? (
           <span className="font-medium">Demo se obnovuje…</span>
         ) : (
           <Button variant="secondary" onClick={() => setConfirmOpen(true)}>

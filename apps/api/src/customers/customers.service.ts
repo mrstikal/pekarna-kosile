@@ -246,6 +246,7 @@ export class CustomersService {
     actorUserId: string,
     now: Date,
   ): Promise<LinkRequestDto> {
+    let outboxId: string | null = null;
     await this.db.transaction(async (tx) => {
       const row = await this.lockedPendingRequest(tx, tenantId, id);
 
@@ -302,7 +303,34 @@ export class CustomersService {
         .update(customerLinkRequests)
         .set({ status: 'APPROVED', decidedAt: now, decidedByUserId: actorUserId })
         .where(and(eq(customerLinkRequests.id, id), eq(customerLinkRequests.status, 'PENDING')));
+
+      const [tenantRow] = await tx.select().from(tenants).where(eq(tenants.id, tenantId)).limit(1);
+      const [settingsRow] = await tx
+        .select()
+        .from(tenantSettings)
+        .where(eq(tenantSettings.tenantId, tenantId))
+        .limit(1);
+      const template = linkApproved({
+        customerName: customer.name,
+        bakeryName: tenantRow?.name ?? '',
+        contactPhone: settingsRow?.contactPhone ?? '',
+      });
+      outboxId = await this.mail.queue(
+        {
+          tenantId,
+          to: user.email,
+          subject: template.subject,
+          body: template.body,
+          kind: 'linkApproved',
+          relatedId: id,
+        },
+        tx,
+      );
     });
+
+    if (outboxId) {
+      void this.mail.deliverQueued(outboxId).catch(() => undefined);
+    }
 
     const updated = await this.db
       .select({ request: customerLinkRequests, user: users, customer: customers })
@@ -315,27 +343,6 @@ export class CustomersService {
     if (!result) {
       throw AppError.notFound('Žádost o propojení');
     }
-
-    const [tenantRow] = await this.db.select().from(tenants).where(eq(tenants.id, tenantId)).limit(1);
-    const [settingsRow] = await this.db
-      .select()
-      .from(tenantSettings)
-      .where(eq(tenantSettings.tenantId, tenantId))
-      .limit(1);
-    const template = linkApproved({
-      customerName: result.customer.name,
-      bakeryName: tenantRow?.name ?? '',
-      contactPhone: settingsRow?.contactPhone ?? '',
-    });
-    await this.mail.send({
-      tenantId,
-      to: result.user.email,
-      subject: template.subject,
-      body: template.body,
-      kind: 'linkApproved',
-      relatedId: id,
-    });
-
     return this.toLinkRequestDto(result);
   }
 

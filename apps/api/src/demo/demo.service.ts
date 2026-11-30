@@ -51,8 +51,10 @@ export class DemoService {
         this.logger.log('Demo reset dokončen.');
       })
       .catch((error: unknown) => {
-        this.lastError = error instanceof Error ? error.message : String(error);
-        this.logger.error(`Demo reset selhal: ${this.lastError}`);
+        this.lastError = 'Obnova demo dat selhala.';
+        this.logger.error(
+          `Demo reset selhal: ${error instanceof Error ? error.message : String(error)}`,
+        );
       })
       .finally(() => {
         this.running = false;
