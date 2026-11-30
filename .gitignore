@@ -8,7 +8,12 @@ coverage/
 
 # local configuration and secrets
 .env
+.env.*
+!.env.example
 infra/rosti/.env
+
+# Roští CLI deployment state (stack ids, SSH endpoint)
+.rostistate
 
 # runtime state
 .autopilot/

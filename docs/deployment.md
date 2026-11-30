@@ -4,42 +4,40 @@ The pilot runs as a classic (non-sleepy) Roští stack with a docker-compose fil
 
 ## 1. Create the stack
 
-In the Roští admin UI create a **classic** (non-sleepy) stack. The sleepy profile is not usable because the scheduled jobs (cycle closing, consumption, reminders, standing orders and the nightly demo reset) must run continuously.
+In the Roští admin UI create a **classic** (non-sleepy) stack (pilot: "Small stack", 1 vCPU, 2 GB). The sleepy profile is not usable because the scheduled jobs (cycle closing, consumption, reminders, standing orders and the nightly demo reset) must run continuously.
 
-## 2. Build the images
-
-On a machine with Docker:
+## 2. Link the project (once per machine)
 
 ```bash
-bash scripts/build-images.sh
+rosticli login
+rosticli stacks init --no-input --disable-ai --keep --multi --company-id <company> --stack-id <stack> --target production
 ```
 
-This produces `bakery-api:latest` and `bakery-web:latest`.
+`--keep` preserves our `docker-compose.rosti.yml`. In multi-image mode rosticli names the images `app-` plus the sanitized Dockerfile directory: `app-apps-api` and `app-apps-web`. The frontend is the compose service `apps-web`, which publishes port 80. The API service keeps the name `api`, because the web image proxies `/api` to `http://api:4000`. The state is stored in `.rostistate`, which is git-ignored.
 
-## 3. Transfer the images
+## 3. Upload the environment (once, and whenever it changes)
 
-Either save and load them:
+Create `.env.production` from `infra/rosti/.env.example` (git-ignored; `POSTGRES_PASSWORD` uses letters and digits only, because it is embedded in `DATABASE_URL`), then upload it:
 
 ```bash
-docker save bakery-api:latest bakery-web:latest | ssh -p <port> root@<stack-host> docker load
+rosticli stacks push-env --target production
 ```
 
-or use `rosticli stacks push` when it supports the monorepo build context.
+## 4. Deploy (every release)
 
-## 4. Configure the stack
-
-Paste `docker-compose.rosti.yml` into the Compose tab of the stack and create `/srv/stack/.env` from `infra/rosti/.env.example`:
-
-```sh
-POSTGRES_PASSWORD=<strong password>
-SESSION_COOKIE_SECURE=true
+```bash
+bash scripts/deploy-rosti.sh production
 ```
 
-Use letters and digits only for `POSTGRES_PASSWORD`. The password is interpolated into the `DATABASE_URL` connection string, so characters such as `/`, `?`, `#`, `@` or `:` break the URL and the API container will not start.
+`rosticli stacks push` cannot build our images itself: it runs `docker build -f Dockerfile .` inside `apps/api` and `apps/web`, but the Dockerfiles need the repository root as build context. The script therefore:
 
-## 5. Start
+1. builds both images locally (`scripts/build-images.sh`, linux/amd64);
+2. streams them to the stack with `docker save | ssh … docker load`;
+3. runs `rosticli stacks push --no-build`, which uploads the compose file and runs `docker compose up -d`.
 
-Choose "Aktualizovat a spustit". On the first start the API entrypoint runs the migrations and, because `DEMO_MODE=true` and the database is empty, seeds the demo history (this takes several minutes).
+## 5. First start
+
+On the first start the API entrypoint runs the migrations and, because `DEMO_MODE=true` and the database is empty, seeds the 90-day demo history. This takes several minutes, and the web returns errors for `/api` until it is done.
 
 ## 6. Verify
 

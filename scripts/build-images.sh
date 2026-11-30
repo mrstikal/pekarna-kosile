@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-docker build -f apps/api/Dockerfile -t bakery-api:latest . && docker build -f apps/web/Dockerfile -t bakery-web:latest .
+docker build --platform linux/amd64 -f apps/api/Dockerfile -t app-apps-api:latest . && docker build --platform linux/amd64 -f apps/web/Dockerfile -t app-apps-web:latest .

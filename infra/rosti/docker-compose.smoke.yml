@@ -2,6 +2,10 @@ services:
   postgres:
     volumes:
       - smoke-pgdata:/var/lib/postgresql/data
+  apps-web:
+    # The stack publishes port 80; the local smoke test uses 8088 instead.
+    ports: !override
+      - "8088:3000"
 
 volumes:
   smoke-pgdata:
