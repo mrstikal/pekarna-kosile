@@ -103,18 +103,20 @@ export class ReservationEditService {
           unitPriceHalers: line.unitPriceHalers,
         })),
       );
+      const at = this.clock.now();
       const [updated] = await tx
         .update(reservations)
         .set({
           totalHalers,
           note: input.note ?? loaded.reservation.note,
-          updatedAt: this.clock.now(),
+          updatedAt: at,
         })
         .where(and(eq(reservations.tenantId, tenantId), eq(reservations.id, id)))
         .returning();
       await tx.insert(reservationEvents).values({
         tenantId,
         reservationId: id,
+        at,
         userId: ctx.user?.id ?? null,
         type: 'UPDATED',
         payload: {

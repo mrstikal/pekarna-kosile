@@ -590,6 +590,7 @@ Never log passwords, session tokens or full request bodies.
   3. Fill the product's units sequentially into loads of `capacityUnits` (`resources.capacity_units` of the program's resource). A product may span two loads. A load never mixes programs.
 - `usedMinutes(r, w) = Σ over programs on r: loads × program.cycleMinutes`.
 - The wave **fits** iff `usedMinutes ≤ availableMinutes` for every oven and fryer.
+- An oven or fryer with `capacityUnits < 1` makes every wave that uses it infeasible; the API rejects saving such a capacity.
 
 **B4.3 Labor capacity per day.**
 - `laborAvailable(X) = floor(Σ over shifts with weekday(X): (end − start) × bakers × laborEfficiencyPermille / 1000)`. It is 0 on closed days.
@@ -745,6 +746,8 @@ Rules:
    - open product-days: the same three checks as in B7.1;
    - closed product-days: `free ≥ qty`.
 4. A line with no accepting wave is `failed` with `maxAvailable` = the largest single-line availability over the eligible waves.
+
+In a mixed request, an accepted line for a closed product-day consumes only that product-day's free stock; it must not increase the frozen `planned` quantity used by the capacity checks.
 
 **B7.3 Request rules** (`checkReservationRequest`). Each violation has a code, a Czech message and an optional product id:
 

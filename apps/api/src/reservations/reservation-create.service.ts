@@ -151,6 +151,7 @@ export class ReservationCreateService {
         unitPriceHalers: productById.get(line.productId)?.priceHalers ?? 0,
       }));
       const totalHalers = lines.reduce((total, line) => total + line.quantity * line.unitPriceHalers, 0);
+      const at = this.clock.now();
 
       const [reservation] = await tx
         .insert(reservations)
@@ -165,6 +166,8 @@ export class ReservationCreateService {
           totalHalers,
           createdByUserId: actorUserId,
           standingOrderId: options?.standingOrderId ?? null,
+          createdAt: at,
+          updatedAt: at,
         })
         .returning();
       await tx.insert(reservationLines).values(
@@ -180,6 +183,7 @@ export class ReservationCreateService {
       await tx.insert(reservationEvents).values({
         tenantId,
         reservationId: reservation.id,
+        at,
         userId: actorUserId,
         type: 'CREATED',
         payload: {

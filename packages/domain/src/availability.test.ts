@@ -101,6 +101,38 @@ describe('availabilityForDay', () => {
     expect(availabilityForDay(closedInput).free.CROISSANT.RANNI).toBe(0);
   });
 
+  it('does not add closed stock to production capacity', () => {
+    const mixed = input({
+      ctx: {
+        ...kosileContext,
+        products: kosileContext.products.map((product) =>
+          product.id === 'ROHLIK' ? { ...product, waveIds: ['POLEDNI'] } : product,
+        ),
+      },
+      date: '2026-12-02',
+      day: {
+        date: '2026-12-02',
+        lines: [
+          { productId: 'CROISSANT', waveId: 'RANNI', reserved: 0, walkin: 0, frozen: true, frozenPlanned: 800 },
+        ],
+      },
+      closedItems: { CROISSANT: { RANNI: { planned: 800, walkin: 0 } } },
+      closedCycles: new Set(['2026-12-01']),
+    });
+    const baseline = availabilityForDay(mixed).free.ROHLIK.POLEDNI;
+    expect(baseline).toBeGreaterThan(0);
+    const result = assignLines(
+      mixed,
+      [
+        { productId: 'CROISSANT', quantity: 800 },
+        { productId: 'ROHLIK', quantity: baseline },
+      ],
+      780,
+    );
+    expect(result.failed).toEqual([]);
+    expect(result.assigned.map((line) => line.productId)).toEqual(['CROISSANT', 'ROHLIK']);
+  });
+
   it('keeps non-prep availability when the previous day labor is over budget', () => {
     const withPrep = dayOf();
     const result = availabilityForDay({

@@ -22,13 +22,21 @@ export function packWave(ctx: PlanContext, quantities: Record<string, number>): 
 
   for (const program of programs) {
     const resource = ctx.resources.find((item) => item.id === program.resourceId);
-    if (!resource || resource.capacityUnits <= 0) {
-      continue;
-    }
     const products = ctx.products
       .filter((product) => (quantities[product.id] ?? 0) > 0 && product.programId === program.id)
       .sort((a, b) => a.sortOrder - b.sortOrder);
-    if (products.length === 0) {
+    if (!resource || products.length === 0) {
+      continue;
+    }
+    if (resource.capacityUnits <= 0) {
+      loads.push({
+        programId: program.id,
+        resourceId: program.resourceId,
+        index: 1,
+        entries: [],
+        usedUnits: 0,
+        capacityUnits: 0,
+      });
       continue;
     }
 
@@ -98,5 +106,8 @@ export function ovenUsage(
 }
 
 export function waveFits(ctx: PlanContext, wave: WaveDef, loads: Load[]): boolean {
+  if (loads.some((load) => load.capacityUnits <= 0)) {
+    return false;
+  }
   return ovenUsage(ctx, wave, loads).every((usage) => usage.usedMinutes <= usage.availableMinutes);
 }

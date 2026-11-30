@@ -53,6 +53,7 @@ export class MailService {
       kind: input.kind,
       relatedId: input.relatedId ?? null,
       transport,
+      createdAt: this.clock.now(),
       deliveredAt,
     });
   }

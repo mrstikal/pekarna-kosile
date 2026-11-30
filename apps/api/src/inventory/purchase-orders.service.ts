@@ -471,6 +471,14 @@ export class PurchaseOrdersService {
         .where(eq(tenantSettings.tenantId, tenantId))
         .limit(1);
       const settings = settingsRows[0];
+      if (!settings?.supplierEmail) {
+        throw AppError.ruleViolation([
+          {
+            code: 'SUPPLIER_EMAIL_MISSING',
+            message: 'Doplňte e-mail dodavatele v Provozu. Objednávku bez něj nelze odeslat.',
+          },
+        ]);
+      }
       const lines = await tx
         .select({ line: purchaseOrderLines, ingredient: ingredients })
         .from(purchaseOrderLines)

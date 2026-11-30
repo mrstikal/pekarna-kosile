@@ -39,7 +39,7 @@ export const SettingsInput = z.object({
   onlineMaxTotalQty: Limit,
   walkinSafetyPermille: Permille,
   laborEfficiencyPermille: Permille,
-  targetMarginPermille: Permille,
+  targetMarginPermille: z.number().int().min(0).max(999),
   supplierName: z.string().max(200),
   supplierEmail: z.string().max(200),
   contactPhone: z.string().max(50),

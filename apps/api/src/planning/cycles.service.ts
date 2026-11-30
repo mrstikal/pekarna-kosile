@@ -6,6 +6,7 @@ import {
   cycleCloseMoment,
   cycleDeliveryDateFor,
   isMomentReached,
+  isOpenDay,
   isProducedOn,
 } from '@bakery/domain';
 import { orderCycles, planItems, purchaseOrders, tenantSettings } from '@bakery/db';
@@ -70,6 +71,7 @@ export class CyclesService {
 
       const { ctx, productsById } = await this.planContext.load(tenantId, tx);
       const nextDate = addDays(deliveryDate, 1);
+      const openDay = isOpenDay(deliveryDate, ctx.calendar);
 
       const dayDemand = await this.demand.dayDemand(tenantId, deliveryDate, ctx, tx);
       const lines: DemandLine[] = [...dayDemand.lines];
@@ -98,7 +100,7 @@ export class CyclesService {
       }
 
       const nextDemand = await this.demand.dayDemand(tenantId, nextDate, ctx, tx);
-      const prepItems = this.prepItems(ctx, productsById, nextDemand.lines, nextDate);
+      const prepItems = openDay ? this.prepItems(ctx, productsById, nextDemand.lines, nextDate) : [];
       const extraLaborMinutes = prepItems.reduce((total, item) => {
         const product = productsById.get(item.productId);
         return total + (product ? (item.planned * product.prepLaborSeconds) / 60 : 0);
@@ -225,7 +227,9 @@ export class CyclesService {
           closedByUserId: userId,
         })
         .returning();
-      await this.purchaseOrders.createProposal(tx, tenantId, deliveryDate);
+      if (openDay) {
+        await this.purchaseOrders.createProposal(tx, tenantId, deliveryDate);
+      }
       return cycle;
     });
   }

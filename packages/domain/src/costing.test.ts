@@ -71,10 +71,20 @@ describe('marginPermille', () => {
   it('computes the margin from the price without VAT', () => {
     expect(marginPermille(590, 120, 380)).toBe(279);
   });
+
+  it('returns a finite margin for a zero price', () => {
+    expect(marginPermille(0, 120, 380)).toBe(-1000);
+  });
 });
 
 describe('recommendedPrice', () => {
   it('recommends a price that reaches the target margin', () => {
     expect(recommendedPrice(380, 200, 120)).toBe(590);
+  });
+
+  it('stays finite for the highest accepted target margin', () => {
+    const price = recommendedPrice(380, 999, 120);
+    expect(Number.isFinite(price)).toBe(true);
+    expect(price).toBeGreaterThan(0);
   });
 });

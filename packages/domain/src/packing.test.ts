@@ -41,6 +41,18 @@ describe('packWave', () => {
     };
     expect(packWave(broken, { BROKEN: 10 })).toEqual([]);
   });
+
+  it('marks a wave with a zero-capacity oven as not fitting', () => {
+    const zero: PlanContext = {
+      ...kosileContext,
+      resources: kosileContext.resources.map((resource) =>
+        resource.id === 'OVEN_ROT' ? { ...resource, capacityUnits: 0 } : resource,
+      ),
+    };
+    const loads = packWave(zero, { ROHLIK: 10 });
+    expect(loads).toHaveLength(1);
+    expect(waveFits(zero, wave('RANNI'), loads)).toBe(false);
+  });
 });
 
 describe('waveFits', () => {

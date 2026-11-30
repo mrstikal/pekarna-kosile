@@ -71,8 +71,9 @@ async function main(): Promise<void> {
         .from(demoResets)
         .orderBy(desc(demoResets.startedAt))
         .limit(1);
-      if (latest.length > 0 && latest[0].finishedAt !== null && tenantRows > 0) {
-        console.log('Demo už je vytvořeno, seed se nespouští.');
+      const interrupted = latest.length > 0 && latest[0].finishedAt === null;
+      if (tenantRows > 0 && !interrupted) {
+        console.log('Data už existují, seed se nespouští.');
         return;
       }
       if (tenantRows > 0) {

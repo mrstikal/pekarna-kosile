@@ -20,7 +20,7 @@ import { ConflictsPanel } from '@/components/standing/ConflictsPanel';
 import { StandingOrderForm } from '@/components/standing/StandingOrderForm';
 import { ApiError } from '@/lib/api';
 import { slotLabel } from '@/lib/labels';
-import { usePublicCatalog } from '@/lib/queries/catalog';
+import { useAvailability } from '@/lib/queries/availability';
 import { useMeta } from '@/lib/queries/meta';
 import {
   useConflicts,
@@ -35,7 +35,7 @@ const WEEKDAY_SHORT = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'];
 function StandingOrdersContent() {
   const meta = useMeta();
   const orders = useStandingOrders();
-  const catalog = usePublicCatalog();
+  const availability = useAvailability(meta.data?.now.date ?? '', Boolean(meta.data));
   const conflicts = useConflicts(false);
   const create = useCreateStandingOrder();
   const update = useUpdateStandingOrder();
@@ -85,6 +85,7 @@ function StandingOrdersContent() {
       {notice ? <Alert tone="ok">{notice}</Alert> : null}
       {error ? <Alert tone="bad">{error}</Alert> : null}
       {orders.isError ? <Alert tone="bad">Stálé objednávky se nepodařilo načíst.</Alert> : null}
+      {availability.isError ? <Alert tone="bad">Výrobky se nepodařilo načíst.</Alert> : null}
 
       <div className="overflow-x-auto rounded-lg border border-brand-100 bg-white">
         <Table>
@@ -150,7 +151,10 @@ function StandingOrdersContent() {
         open={formTarget !== null}
         order={formTarget !== null && formTarget !== 'new' ? formTarget : null}
         slots={meta.data.slots}
-        products={(catalog.data ?? []).map((product) => ({ id: product.id, name: product.name }))}
+        products={(availability.data?.products ?? []).map((product) => ({
+          id: product.productId,
+          name: product.name,
+        }))}
         today={meta.data.now.date}
         saving={create.isPending || update.isPending}
         error={error}

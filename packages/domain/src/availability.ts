@@ -86,7 +86,9 @@ function fitsWithExtras(
     const existing = combined.get(itemKey);
     if (existing) {
       existing.reserved += extra;
-      existing.planned += extra;
+      if (!existing.frozen) {
+        existing.planned += extra;
+      }
       continue;
     }
     const separator = itemKey.indexOf('|');

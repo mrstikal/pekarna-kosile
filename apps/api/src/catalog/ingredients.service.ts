@@ -139,9 +139,19 @@ export class IngredientsService {
     if (await this.findByCode(tenantId, input.code, id)) {
       throw AppError.conflict('CODE_TAKEN', 'Kód už existuje.');
     }
-    const priceChanged = input.packPriceHalers !== existing.packPriceHalers;
     try {
       const [row] = await this.db.transaction(async (tx) => {
+        const lockedRows = await tx
+          .select()
+          .from(ingredients)
+          .where(and(eq(ingredients.tenantId, tenantId), eq(ingredients.id, id)))
+          .limit(1)
+          .for('update');
+        const locked = lockedRows[0];
+        if (!locked) {
+          throw AppError.notFound('Surovina');
+        }
+        const priceChanged = input.packPriceHalers !== locked.packPriceHalers;
         const [updated] = await tx
           .update(ingredients)
           .set({
@@ -196,6 +206,15 @@ export class IngredientsService {
       ]);
     }
     await this.db.transaction(async (tx) => {
+      const lockedRows = await tx
+        .select()
+        .from(ingredients)
+        .where(and(eq(ingredients.tenantId, tenantId), eq(ingredients.id, id)))
+        .limit(1)
+        .for('update');
+      if (!lockedRows[0]) {
+        throw AppError.notFound('Surovina');
+      }
       await tx
         .insert(ingredientPriceHistory)
         .values({

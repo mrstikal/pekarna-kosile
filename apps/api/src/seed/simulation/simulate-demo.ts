@@ -280,8 +280,8 @@ export async function simulateDemo(
           continue;
         }
         if (error instanceof AppError && error.code === 'NOT_AVAILABLE') {
-          const failed = (error.appDetails ?? []) as { productId?: string }[];
-          const ids = failed
+          const details = (error.appDetails ?? {}) as { items?: { productId?: string }[] };
+          const ids = (details.items ?? [])
             .map((item) => item.productId)
             .filter((id): id is string => Boolean(id));
           lines = lines.filter((line) => !ids.includes(line.productId));
@@ -400,11 +400,13 @@ export async function simulateDemo(
     return rows[0] ?? null;
   };
 
+  const mailCutoff = now.getTime() - 48 * 60 * 60 * 1000;
   for (const event of events) {
     if (event.at.getTime() > now.getTime()) {
       break;
     }
     clock.setOverride(event.at);
+    mail.suppressed = event.at.getTime() < mailCutoff;
     try {
       switch (event.kind) {
         case 'materialize':
@@ -505,7 +507,7 @@ export async function simulateDemo(
   };
 
   clock.setOverride(now);
-  mail.suppressed = true;
+  mail.suppressed = false;
   try {
     return await runSimulation();
   } catch (error) {

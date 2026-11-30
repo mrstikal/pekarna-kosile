@@ -3,7 +3,7 @@
 import { addDays, formatDateCs, formatDateShortCs, formatMinute, formatQuantity } from '@bakery/domain';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Badge,
@@ -46,9 +46,15 @@ export default function PurchaseOrderDetailPage() {
   const [sendOpen, setSendOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const seededKey = useRef<string | null>(null);
+  const dirty = useRef(false);
 
   useEffect(() => {
     if (!order.data) {
+      return;
+    }
+    const key = `${order.data.id}:${order.data.status}`;
+    if (seededKey.current === key && dirty.current) {
       return;
     }
     setPacks(Object.fromEntries(order.data.lines.map((line) => [line.id, line.packs])));
@@ -56,6 +62,8 @@ export default function PurchaseOrderDetailPage() {
       Object.fromEntries(order.data.lines.map((line) => [line.id, String(line.quantity)])),
     );
     setReceiving(false);
+    seededKey.current = key;
+    dirty.current = false;
   }, [order.data]);
 
   if (order.isError) {
@@ -87,7 +95,10 @@ export default function PurchaseOrderDetailPage() {
     updateLines.mutate(
       { lines: data.lines.map((line) => ({ lineId: line.id, packs: packs[line.id] ?? line.packs })) },
       {
-        onSuccess: () => setNotice('Změny uloženy.'),
+        onSuccess: () => {
+          dirty.current = false;
+          setNotice('Změny uloženy.');
+        },
         onError: showError,
       },
     );
@@ -191,9 +202,10 @@ export default function PurchaseOrderDetailPage() {
                       min={0}
                       max={999}
                       ariaLabel={`${line.name} – počet balení`}
-                      onChange={(value) =>
-                        setPacks((current) => ({ ...current, [line.id]: value }))
-                      }
+                      onChange={(value) => {
+                        dirty.current = true;
+                        setPacks((current) => ({ ...current, [line.id]: value }));
+                      }}
                     />
                   ) : receiving ? (
                     <Input
@@ -203,9 +215,10 @@ export default function PurchaseOrderDetailPage() {
                       step={1}
                       aria-label={`${line.name} – Přijato`}
                       value={received[line.id] ?? String(line.quantity)}
-                      onChange={(event) =>
-                        setReceived((current) => ({ ...current, [line.id]: event.target.value }))
-                      }
+                      onChange={(event) => {
+                        dirty.current = true;
+                        setReceived((current) => ({ ...current, [line.id]: event.target.value }));
+                      }}
                       className="w-28"
                     />
                   ) : (
@@ -240,14 +253,27 @@ export default function PurchaseOrderDetailPage() {
           </>
         ) : null}
         {canReceive && !receiving ? (
-          <Button onClick={() => setReceiving(true)}>Příjem závozu</Button>
+          <Button
+            onClick={() => {
+              dirty.current = true;
+              setReceiving(true);
+            }}
+          >
+            Příjem závozu
+          </Button>
         ) : null}
         {canReceive && receiving ? (
           <>
             <Button onClick={confirmReceive} loading={receiveOrder.isPending}>
               Potvrdit příjem
             </Button>
-            <Button variant="ghost" onClick={() => setReceiving(false)}>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                dirty.current = false;
+                setReceiving(false);
+              }}
+            >
               Zpět
             </Button>
           </>

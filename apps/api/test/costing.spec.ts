@@ -118,6 +118,15 @@ describe('costing and pricing', () => {
     expect(history[0].priceHalers).toBe(4500);
   });
 
+  it('rejects applying a zero product price', async () => {
+    const response = await request(app.getHttpServer())
+      .post(`/api/t/${slug}/products/${loupakId}/apply-price`)
+      .set('Cookie', ownerCookie)
+      .send({ priceHalers: 0 })
+      .expect(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
   it('reports unavailable rates when no overheads remain', async () => {
     await db.delete(overheadEntries).where(eq(overheadEntries.tenantId, tenantId));
     const response = await request(app.getHttpServer())

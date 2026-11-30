@@ -93,7 +93,7 @@ export interface PricingSimulationDto {
 }
 
 export const ApplyPriceInput = z.object({
-  priceHalers: z.number().int().min(0),
+  priceHalers: z.number().int().min(1),
 });
 
 export type ApplyPriceInput = z.infer<typeof ApplyPriceInput>;

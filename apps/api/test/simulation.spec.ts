@@ -1,5 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
-import { customers, customerLinkRequests, demoResets, ingredients, planItems, productionDays, purchaseOrders, reservations, stockMovements } from '@bakery/db';
+import { customers, customerLinkRequests, demoResets, emailOutbox, ingredients, planItems, productionDays, purchaseOrders, reservations, stockMovements } from '@bakery/db';
 import type { Db } from '@bakery/db';
 import { and, eq, lt, sql } from 'drizzle-orm';
 import { DB } from '../src/db/db.tokens';
@@ -116,6 +116,23 @@ describe('demo simulation', () => {
         ),
       );
     expect(Number(noShowRows[0]?.count ?? 0)).toBe(2);
+
+    const recentMails = await db
+      .select({ id: emailOutbox.id })
+      .from(emailOutbox)
+      .where(
+        and(
+          eq(emailOutbox.tenantId, tenantId),
+          sql`${emailOutbox.createdAt} >= ${new Date(now.getTime() - 48 * 60 * 60 * 1000)}`,
+        ),
+      )
+      .limit(1);
+    expect(recentMails.length).toBeGreaterThan(0);
+
+    const inconsistentPickups = await db.execute(
+      sql`select count(*)::int as count from reservations where tenant_id = ${tenantId} and picked_up_at is not null and picked_up_at < created_at`,
+    );
+    expect(Number((inconsistentPickups.rows[0] as { count: number }).count)).toBe(0);
 
     const pending = await db
       .select({ count: sql<string>`count(*)` })

@@ -70,6 +70,27 @@ test.describe('customer portal', () => {
     await expect(input).toHaveValue('30');
   });
 
+  test('enforces the line limit across repeated additions', async ({ page }) => {
+    await login(page, 'zakaznik@kosile.example');
+    await page.goto('/kosile');
+    await page.getByRole('button', { name: /st 2\. 12\./ }).click();
+    await page.getByRole('button', { name: '7:00–9:00', exact: true }).click();
+    await addProduct(page, 'Rohlík tukový', 20);
+    await addProduct(page, 'Rohlík tukový', 20);
+    await expect(page.getByText('nejvýše 30 ks jednoho výrobku', { exact: false })).toBeVisible();
+  });
+
+  test('enforces the total basket limit across products', async ({ page }) => {
+    await login(page, 'zakaznik@kosile.example');
+    await page.goto('/kosile');
+    await page.getByRole('button', { name: /st 2\. 12\./ }).click();
+    await page.getByRole('button', { name: '7:00–9:00', exact: true }).click();
+    await addProduct(page, 'Rohlík tukový', 30);
+    await addProduct(page, 'Chléb konzumní kmínový', 30);
+    await addProduct(page, 'Rohlík sezamový', 1);
+    await expect(page.getByText('nejvýše 60 ks celkem', { exact: false })).toBeVisible();
+  });
+
   test('renders the reservation rules', async ({ page }) => {
     await page.goto('/kosile/pravidla');
     await expect(page.getByText('16:00', { exact: false }).first()).toBeVisible();

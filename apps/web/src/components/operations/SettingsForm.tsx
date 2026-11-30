@@ -298,6 +298,7 @@ export function SettingsForm({ settings, saving, error, onSave }: SettingsFormPr
               type="number"
               step={0.1}
               min={0}
+              max={99.9}
               value={targetMargin}
               onChange={(event) => setTargetMargin(event.target.value)}
             />

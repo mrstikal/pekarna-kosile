@@ -1,7 +1,7 @@
 'use client';
 
 import type { PlanItemViewDto } from '@bakery/contracts';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Dialog, Field, Input } from '@/components/ui';
 
 interface WalkinOverrideDialogProps {
@@ -26,6 +26,8 @@ export function WalkinOverrideDialog({
   onClear,
 }: WalkinOverrideDialogProps) {
   const [values, setValues] = useState<Record<string, string>>({});
+  const seededKey = useRef<string | null>(null);
+  const dirty = useRef(false);
 
   const rows = useMemo(() => {
     if (!item) {
@@ -38,7 +40,15 @@ export function WalkinOverrideDialog({
   }, [item, items, waves]);
 
   useEffect(() => {
-    if (!open || !item) {
+    if (!open) {
+      seededKey.current = null;
+      dirty.current = false;
+      return;
+    }
+    if (!item) {
+      return;
+    }
+    if (seededKey.current === item.productId && dirty.current) {
       return;
     }
     const next: Record<string, string> = {};
@@ -46,6 +56,8 @@ export function WalkinOverrideDialog({
       next[row.waveId] = row.hasOverride ? String(row.walkin) : '';
     }
     setValues(next);
+    seededKey.current = item.productId;
+    dirty.current = false;
   }, [open, item, rows]);
 
   const save = () => {
@@ -79,9 +91,10 @@ export function WalkinOverrideDialog({
                 min={0}
                 step={1}
                 value={values[row.waveId] ?? ''}
-                onChange={(event) =>
-                  setValues((current) => ({ ...current, [row.waveId]: event.target.value }))
-                }
+                onChange={(event) => {
+                  dirty.current = true;
+                  setValues((current) => ({ ...current, [row.waveId]: event.target.value }));
+                }}
               />
             </Field>
           );

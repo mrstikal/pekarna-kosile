@@ -109,7 +109,7 @@ export function MachinesTab({
                       <input
                         aria-label="Kapacita"
                         type="number"
-                        min={0}
+                        min={resource?.kind === 'OVEN' || resource?.kind === 'FRYER' ? 1 : 0}
                         value={row.capacityUnits}
                         onChange={(event) =>
                           setResourceRows((current) =>

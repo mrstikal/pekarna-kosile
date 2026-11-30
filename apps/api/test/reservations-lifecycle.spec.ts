@@ -144,6 +144,21 @@ describe('reservation lifecycle', () => {
     expect(events.some((event) => event.type === 'CANCELLED')).toBe(true);
   });
 
+  it('closes newly due cycles before a customer cancellation', async () => {
+    clock.setOverride(at0930);
+    const id = await createOnline('2026-12-04', slot9, 1);
+
+    clock.setOverride(new Date('2026-12-03T16:30:00+01:00'));
+    const denied = await request(app.getHttpServer())
+      .post(`/api/t/${slug}/my/reservations/${id}/cancel`)
+      .set('Cookie', customer1Cookie)
+      .send({})
+      .expect(422);
+    expect(
+      denied.body.error.details.some((violation: { code: string }) => violation.code === 'CANCEL_TOO_LATE'),
+    ).toBe(true);
+  });
+
   it('hides another customer reservation behind 404', async () => {
     clock.setOverride(at0930);
     const id = await createOnline('2026-12-04', slot9, 1);

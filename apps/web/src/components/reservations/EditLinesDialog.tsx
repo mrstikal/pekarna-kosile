@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReservationDetailDto } from '@bakery/contracts';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Dialog, QuantityStepper, Select } from '@/components/ui';
 import { ApiError } from '@/lib/api';
 import { useAvailability } from '@/lib/queries/availability';
@@ -23,9 +23,19 @@ export function EditLinesDialog({
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [selectedProduct, setSelectedProduct] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const seededKey = useRef<string | null>(null);
+  const dirty = useRef(false);
 
   useEffect(() => {
+    if (!open) {
+      seededKey.current = null;
+      dirty.current = false;
+      return;
+    }
     if (!reservation) {
+      return;
+    }
+    if (seededKey.current === reservation.id && dirty.current) {
       return;
     }
     const next: Record<string, number> = {};
@@ -35,7 +45,9 @@ export function EditLinesDialog({
     setQuantities(next);
     setSelectedProduct('');
     setError(null);
-  }, [reservation]);
+    seededKey.current = reservation.id;
+    dirty.current = false;
+  }, [open, reservation]);
 
   const nameOf = (productId: string) =>
     reservation?.lines.find((line) => line.productId === productId)?.productName ??
@@ -74,9 +86,10 @@ export function EditLinesDialog({
             <QuantityStepper
               value={quantity}
               max={2000}
-              onChange={(value) =>
-                setQuantities((current) => ({ ...current, [productId]: value }))
-              }
+              onChange={(value) => {
+                dirty.current = true;
+                setQuantities((current) => ({ ...current, [productId]: value }));
+              }}
             />
           </div>
         ))}
@@ -90,6 +103,7 @@ export function EditLinesDialog({
                 if (!productId) {
                   return;
                 }
+                dirty.current = true;
                 setQuantities((current) => ({ ...current, [productId]: current[productId] ?? 1 }));
                 setSelectedProduct('');
               }}

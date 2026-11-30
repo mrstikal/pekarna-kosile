@@ -48,11 +48,24 @@ function claimedIdentity(
 @Injectable()
 export class RateLimitGuard implements CanActivate {
   private readonly windows = new Map<string, WindowState>();
+  private lastSweep = 0;
 
   constructor(
     private readonly reflector: Reflector,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
+
+  private sweep(now: number): void {
+    if (this.windows.size < 512 && now - this.lastSweep < 60_000) {
+      return;
+    }
+    for (const [key, state] of this.windows) {
+      if (state.resetAt <= now) {
+        this.windows.delete(key);
+      }
+    }
+    this.lastSweep = now;
+  }
 
   private consume(key: string, limit: number, options: RateLimitOptions, now: number): boolean {
     let window = this.windows.get(key);
@@ -75,6 +88,7 @@ export class RateLimitGuard implements CanActivate {
     const subject = identity ?? request.socket?.remoteAddress ?? 'unknown';
     const client = request.socket?.remoteAddress ?? 'unknown';
     const now = Date.now();
+    this.sweep(now);
     const identityExceeded = this.consume(
       `${options.name}:${tenant}:identity:${subject}`,
       options.limit,

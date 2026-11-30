@@ -116,6 +116,10 @@ export function ProductForm({
       setMoneyError('Zadejte částku ve tvaru 12,50.');
       return;
     }
+    if (priceHalers < 1) {
+      setMoneyError('Cena musí být alespoň 0,01 Kč.');
+      return;
+    }
     setMoneyError(null);
     onSubmit({
       code: code.trim(),

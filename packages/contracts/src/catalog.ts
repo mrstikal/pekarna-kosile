@@ -112,7 +112,7 @@ export const ProductInput = z
     category: ProductCategory,
     description: z.string().max(2000).optional(),
     weightG: z.number().int().min(1),
-    priceHalers: z.number().int().min(0),
+    priceHalers: z.number().int().min(1),
     vatPermille: z.union([z.literal(0), z.literal(120), z.literal(210)]),
     bakeProgramId: IdSchema,
     piecesPerUnit: z.number().int().min(1),

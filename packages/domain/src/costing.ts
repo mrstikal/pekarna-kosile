@@ -63,6 +63,9 @@ export function productCost(input: {
 
 export function marginPermille(priceHalers: number, vatPermille: number, costHalers: number): number {
   const priceExcl = priceHalers / (1 + vatPermille / 1000);
+  if (priceExcl <= 0) {
+    return -1000;
+  }
   return roundHalfUp(((priceExcl - costHalers) / priceExcl) * 1000);
 }
 
@@ -81,6 +84,7 @@ export function roundRetailPrice(value: number): number {
 }
 
 export function recommendedPrice(costHalers: number, targetMarginPermille: number, vatPermille: number): number {
-  const withoutMargin = costHalers / (1 - targetMarginPermille / 1000);
+  const margin = Math.min(Math.max(targetMarginPermille, 0), 999) / 1000;
+  const withoutMargin = costHalers / (1 - margin);
   return roundRetailPrice(withoutMargin * (1 + vatPermille / 1000));
 }

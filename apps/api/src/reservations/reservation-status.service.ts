@@ -10,6 +10,7 @@ import { ClockService } from '../common/clock.service';
 import { DB } from '../db/db.tokens';
 import { MailService } from '../mail/mail.service';
 import { reservationCancelled } from '../mail/templates';
+import { CyclesService } from '../planning/cycles.service';
 import { loadReservation, mailContext, rawLines, slotTimes } from './reservation-access';
 import { loadReservationLines, toReservationDto } from './reservation-mappers';
 
@@ -19,6 +20,7 @@ export class ReservationStatusService {
     @Inject(DB) private readonly db: Db,
     private readonly clock: ClockService,
     private readonly mail: MailService,
+    private readonly cycles: CyclesService,
   ) {}
 
   private assertTransition(from: string, to: string, date: string, today: string): void {
@@ -63,6 +65,7 @@ export class ReservationStatusService {
       await tx.insert(reservationEvents).values({
         tenantId,
         reservationId: id,
+        at: now,
         userId: ctx.user?.id ?? null,
         type: target,
         payload: { from, to: target },
@@ -108,6 +111,7 @@ export class ReservationStatusService {
     if (!customerId) {
       throw AppError.notFound('Rezervace');
     }
+    await this.cycles.ensureDueCyclesClosed(tenantId);
 
     return this.db.transaction(async (tx) => {
       const loaded = await loadReservation(tx, tenantId, id, customerId);
@@ -165,6 +169,7 @@ export class ReservationStatusService {
       await tx.insert(reservationEvents).values({
         tenantId,
         reservationId: id,
+        at: now,
         userId: ctx.user?.id ?? null,
         type: 'CANCELLED',
         payload: { from: loaded.reservation.status, to: 'CANCELLED' },
@@ -269,6 +274,7 @@ export class ReservationStatusService {
         marked.map((reservation) => ({
           tenantId,
           reservationId: reservation.id,
+          at: timestamp,
           userId: null,
           type: 'NO_SHOW',
           payload: { from: lockedById.get(reservation.id)?.status ?? 'CONFIRMED', to: 'NO_SHOW' },

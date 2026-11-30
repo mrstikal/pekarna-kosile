@@ -1,6 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
-import { orderCycles, planItems, productDefaults, products } from '@bakery/db';
+import { orderCycles, planItems, productDefaults, products, purchaseOrders } from '@bakery/db';
 import { ClockService } from '../src/common/clock.service';
 import { AvailabilityService } from '../src/planning/availability.service';
 import { CyclesService } from '../src/planning/cycles.service';
@@ -119,6 +119,24 @@ describe('planning core', () => {
     expect(after).toHaveLength(items.length);
     const cyclesAfter = await db.select().from(orderCycles).where(eq(orderCycles.tenantId, tenantId));
     expect(cyclesAfter).toHaveLength(2);
+  });
+
+  it('skips the purchase order proposal for a closed delivery date', async () => {
+    clock.setOverride(at0930);
+    const { tenantId } = await createSeededTenant(db);
+
+    await cycles.closeCycle(tenantId, '2026-12-06', null);
+
+    const cyclesAfter = await db
+      .select()
+      .from(orderCycles)
+      .where(and(eq(orderCycles.tenantId, tenantId), eq(orderCycles.deliveryDate, '2026-12-06')));
+    expect(cyclesAfter).toHaveLength(1);
+    const orders = await db
+      .select()
+      .from(purchaseOrders)
+      .where(and(eq(purchaseOrders.tenantId, tenantId), eq(purchaseOrders.deliveryDate, '2026-12-06')));
+    expect(orders).toHaveLength(0);
   });
 
   it('marks croissant prep as impossible on Monday while rolls stay available', async () => {

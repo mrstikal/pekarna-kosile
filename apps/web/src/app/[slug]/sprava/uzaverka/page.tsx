@@ -1,7 +1,7 @@
 'use client';
 
 import { addDays, formatDateCs, parseMinute } from '@bakery/domain';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Input, PageHeader, Table, TBody, TD, TH, THead, TR } from '@/components/ui';
 import { RequireRole } from '@/components/auth/RequireRole';
 import { ApiError } from '@/lib/api';
@@ -23,6 +23,8 @@ function ClosureContent() {
   const [values, setValues] = useState<Record<string, RowValues>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const seededDate = useRef<string | null>(null);
+  const dirty = useRef(false);
 
   const closure = useClosure(date);
   const save = useSaveClosure(date);
@@ -37,6 +39,9 @@ function ClosureContent() {
     if (!closure.data) {
       return;
     }
+    if (seededDate.current === closure.data.date && dirty.current) {
+      return;
+    }
     const next: Record<string, RowValues> = {};
     for (const line of closure.data.lines) {
       next[line.productId] = {
@@ -45,6 +50,8 @@ function ClosureContent() {
       };
     }
     setValues(next);
+    seededDate.current = closure.data.date;
+    dirty.current = false;
   }, [closure.data]);
 
   if (!meta.data || !date) {
@@ -72,7 +79,10 @@ function ClosureContent() {
     save.mutate(
       { lines },
       {
-        onSuccess: () => setNotice('Uzávěrka uložena.'),
+        onSuccess: () => {
+          dirty.current = false;
+          setNotice('Uzávěrka uložena.');
+        },
         onError: (err) =>
           setError(err instanceof ApiError ? err.message : 'Uzávěrku se nepodařilo uložit.'),
       },
@@ -90,6 +100,8 @@ function ClosureContent() {
           value={date}
           max={today}
           onChange={(event) => {
+            dirty.current = false;
+            seededDate.current = null;
             setDate(event.target.value);
             setNotice(null);
             setError(null);
@@ -156,15 +168,16 @@ function ClosureContent() {
                         step={1}
                         aria-label={`${line.productName} – Zbylo (ks)`}
                         value={row.leftover}
-                        onChange={(event) =>
+                        onChange={(event) => {
+                          dirty.current = true;
                           setValues((current) => ({
                             ...current,
                             [line.productId]: {
                               ...row,
                               leftover: event.target.value,
                             },
-                          }))
-                        }
+                          }));
+                        }}
                         className="w-28"
                       />
                     </TD>
@@ -173,15 +186,16 @@ function ClosureContent() {
                         type="time"
                         aria-label={`${line.productName} – Vyprodáno v`}
                         value={row.soldOut}
-                        onChange={(event) =>
+                        onChange={(event) => {
+                          dirty.current = true;
                           setValues((current) => ({
                             ...current,
                             [line.productId]: {
                               ...row,
                               soldOut: event.target.value,
                             },
-                          }))
-                        }
+                          }));
+                        }}
                         className="w-36"
                       />
                     </TD>

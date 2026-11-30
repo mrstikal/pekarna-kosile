@@ -297,6 +297,11 @@ export class PricingService {
   }
 
   async applyPrice(ctx: RequestContext, productId: string, priceHalers: number): Promise<ProductDto> {
+    if (priceHalers < 1) {
+      throw AppError.validation([
+        { path: 'priceHalers', message: 'Cena musí být alespoň 0,01 Kč.' },
+      ]);
+    }
     const tenantId = ctx.tenant.id;
     const today = this.clock.today(ctx.settings.timezone);
     await this.db.transaction(async (tx) => {

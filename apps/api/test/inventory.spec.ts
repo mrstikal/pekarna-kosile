@@ -7,6 +7,7 @@ import {
   ingredients,
   purchaseOrders,
   stockMovements,
+  tenantSettings,
 } from '@bakery/db';
 import { ClockService } from '../src/common/clock.service';
 import { ConsumptionService } from '../src/inventory/consumption.service';
@@ -247,6 +248,35 @@ describe('inventory and purchasing', () => {
         ),
       );
     expect(postings).toHaveLength(1);
+  });
+
+  it('refuses to send an order without a supplier e-mail', async () => {
+    const fresh = await createSeededTenant(db);
+    const cookie = await login(app, fresh.slug, 'majitel@kosile.example', password);
+    await app.get(CyclesService).closeCycle(fresh.tenantId, '2026-12-02', null);
+    await db
+      .update(tenantSettings)
+      .set({ supplierEmail: '' })
+      .where(eq(tenantSettings.tenantId, fresh.tenantId));
+    const orderRows = await db
+      .select()
+      .from(purchaseOrders)
+      .where(
+        and(
+          eq(purchaseOrders.tenantId, fresh.tenantId),
+          eq(purchaseOrders.deliveryDate, '2026-12-02'),
+        ),
+      );
+    const response = await request(app.getHttpServer())
+      .post(`/api/t/${fresh.slug}/purchase-orders/${orderRows[0].id}/send`)
+      .set('Cookie', cookie)
+      .send({})
+      .expect(422);
+    expect(response.body.error.details.some((item: { code: string }) => item.code === 'SUPPLIER_EMAIL_MISSING')).toBe(
+      true,
+    );
+    const after = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, orderRows[0].id));
+    expect(after[0].status).toBe('DRAFT');
   });
 
   it('sends the order reminder once to the owner', async () => {

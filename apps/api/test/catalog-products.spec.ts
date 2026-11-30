@@ -109,6 +109,15 @@ describe('catalog products and public catalog', () => {
     expect(response.body.lines[0].componentName).toBe('Mouka pšeničná');
   });
 
+  it('rejects a zero product price', async () => {
+    const response = await request(app.getHttpServer())
+      .post(`/api/t/${slug}/products`)
+      .set('Cookie', ownerCookie)
+      .send(body({ code: 'ROHLIK_ZERO', priceHalers: 0 }))
+      .expect(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
   it('rejects defaults for a wave outside waveIds', async () => {
     const response = await request(app.getHttpServer())
       .post(`/api/t/${slug}/products`)

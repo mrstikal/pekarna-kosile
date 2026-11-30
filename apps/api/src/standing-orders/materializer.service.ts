@@ -25,6 +25,17 @@ interface LineFailure {
   reason: string;
 }
 
+function pgConstraint(error: unknown): string | undefined {
+  const holder = error as { cause?: { code?: unknown; constraint?: unknown }; code?: unknown; constraint?: unknown };
+  if (holder.cause?.code === '23505' && typeof holder.cause.constraint === 'string') {
+    return holder.cause.constraint;
+  }
+  if (holder.code === '23505' && typeof holder.constraint === 'string') {
+    return holder.constraint;
+  }
+  return undefined;
+}
+
 @Injectable()
 export class MaterializerService {
   constructor(
@@ -232,6 +243,9 @@ export class MaterializerService {
         );
         created = 1;
       } catch (error) {
+        if (pgConstraint(error) === 'reservations_standing_date_uq') {
+          return 0;
+        }
         const reason =
           error instanceof AppError ? error.appMessage : 'rezervaci se nepodařilo vytvořit';
         for (const line of passing) {
@@ -247,13 +261,18 @@ export class MaterializerService {
       const message = `Pro ${date} se nepodařilo zařadit: ${failures
         .map((failure) => `${failure.name} (${failure.reason})`)
         .join(', ')}.`;
-      await this.db.insert(standingOrderConflicts).values({
-        tenantId,
-        standingOrderId,
-        date,
-        reason,
-        message,
-      });
+      await this.db
+        .insert(standingOrderConflicts)
+        .values({
+          tenantId,
+          standingOrderId,
+          date,
+          reason,
+          message,
+        })
+        .onConflictDoNothing({
+          target: [standingOrderConflicts.standingOrderId, standingOrderConflicts.date],
+        });
     }
     return created;
   }

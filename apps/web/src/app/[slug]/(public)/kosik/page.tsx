@@ -48,6 +48,9 @@ export default function BasketPage() {
     const product = productOf(line.productId);
     return sum + line.quantity * (product?.priceHalers ?? 0);
   }, 0);
+  const totalQty = lines.reduce((sum, line) => sum + line.quantity, 0);
+  const maxLineQty = meta.data.settings.onlineMaxLineQty;
+  const maxTotalQty = meta.data.settings.onlineMaxTotalQty;
 
   const submit = () => {
     setMessage(null);
@@ -138,6 +141,11 @@ export default function BasketPage() {
           {lines.map((line) => {
             const product = productOf(line.productId);
             const available = availableOf(line.productId);
+            const otherQty = totalQty - line.quantity;
+            const maxForLine = Math.max(
+              0,
+              Math.min(available, maxLineQty, maxTotalQty - otherQty),
+            );
             return (
               <li key={line.productId} className="space-y-1">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -145,7 +153,7 @@ export default function BasketPage() {
                   <QuantityStepper
                     value={line.quantity}
                     min={0}
-                    max={Math.max(available, line.quantity)}
+                    max={maxForLine}
                     ariaLabel={product?.name ?? line.productId}
                     onChange={(quantity) => basket.setQuantity(line.productId, quantity)}
                   />
@@ -162,6 +170,11 @@ export default function BasketPage() {
             );
           })}
         </ul>
+        {totalQty > maxTotalQty ? (
+          <Alert tone="bad">
+            Košík překračuje limit {maxTotalQty} ks. Snižte prosím množství.
+          </Alert>
+        ) : null}
         <p className="mt-4 text-lg font-semibold">Celkem: {formatCzk(total)}</p>
       </Card>
 

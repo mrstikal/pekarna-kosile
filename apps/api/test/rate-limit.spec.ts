@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { closeTestDb, getTestDb } from './helpers/db';
 import { createBareTenant } from './helpers/fixtures';
+import { RateLimitGuard } from '../src/common/rate-limit.guard';
 import { createTestApp } from './helpers/app';
 
 describe('rate limiting', () => {
@@ -64,6 +65,27 @@ describe('rate limiting', () => {
     } finally {
       await appWithFreshWindows.close();
     }
+  });
+
+  it('evicts expired rate-limit windows instead of growing forever', () => {
+    const guard = new RateLimitGuard(
+      { get: () => ({ name: 'sweep', limit: 1000, clientLimit: 1000, windowSeconds: 0, identityFields: ['email'] }) } as never,
+      { RATE_LIMIT_ENABLED: true } as never,
+    );
+    for (let index = 0; index < 1200; index += 1) {
+      guard.canActivate({
+        getHandler: () => class TestHandler {},
+        switchToHttp: () => ({
+          getRequest: () => ({
+            params: { slug: 'sweep' },
+            body: { email: `user${index}@example.com` },
+            socket: { remoteAddress: `10.0.${Math.floor(index / 250)}.${index % 250}` },
+          }),
+        }),
+      } as never);
+    }
+    const windows = (guard as unknown as { windows: Map<string, unknown> }).windows;
+    expect(windows.size).toBeLessThan(512);
   });
 
   it('does not let a spoofed forwarding header bypass the registration limit', async () => {

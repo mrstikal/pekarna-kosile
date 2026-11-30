@@ -81,6 +81,36 @@ describe('operations and calendar', () => {
     expect(operations.body.waves).toHaveLength(3);
   });
 
+  it('rejects a target margin of 100 percent', async () => {
+    const response = await request(app.getHttpServer())
+      .put(`/api/t/${slug}/settings`)
+      .set('Cookie', ownerCookie)
+      .send({ ...settingsBody, targetMarginPermille: 1000 })
+      .expect(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('rejects a zero capacity for an oven or fryer', async () => {
+    const operations = await request(app.getHttpServer())
+      .get(`/api/t/${slug}/operations`)
+      .set('Cookie', ownerCookie)
+      .expect(200);
+    const oven = operations.body.resources.find((resource: { kind: string }) => resource.kind === 'OVEN');
+    const response = await request(app.getHttpServer())
+      .put(`/api/t/${slug}/resources/${oven.id}`)
+      .set('Cookie', ownerCookie)
+      .send({
+        name: oven.name,
+        capacityUnits: 0,
+        cycleMinutes: oven.cycleMinutes,
+        efficiencyPermille: oven.efficiencyPermille,
+        note: oven.note,
+      })
+      .expect(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    expect(response.body.error.details[0].path).toBe('capacityUnits');
+  });
+
   it('rejects a wave whose oven start is after its ready time', async () => {
     const response = await request(app.getHttpServer())
       .put(`/api/t/${slug}/waves/${waveId}`)

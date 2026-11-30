@@ -180,6 +180,11 @@ export class OperationsService {
     if (!rows[0]) {
       throw AppError.notFound('Prostředek');
     }
+    if ((rows[0].kind === 'OVEN' || rows[0].kind === 'FRYER') && input.capacityUnits < 1) {
+      throw AppError.validation([
+        { path: 'capacityUnits', message: 'Kapacita pece nebo fritézy musí být alespoň 1.' },
+      ]);
+    }
     await this.db
       .update(resources)
       .set({
