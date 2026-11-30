@@ -10,7 +10,9 @@ export const ADMIN_NAV: { href: string; label: string; roles: Role[] }[] = [
   { href: 'sprava/vydej', label: 'Výdej', roles: ['OWNER', 'STAFF'] },
   { href: 'sprava/uzaverka', label: 'Uzávěrka dne', roles: ['OWNER', 'STAFF'] },
   { href: 'sprava/rezervace', label: 'Rezervace', roles: ['OWNER', 'STAFF'] },
+  { href: 'sprava/stale-objednavky', label: 'Stálé objednávky', roles: ['OWNER', 'STAFF'] },
   { href: 'sprava/zakaznici', label: 'Zákazníci', roles: ['OWNER', 'STAFF'] },
+  { href: 'sprava/provoz', label: 'Provoz', roles: ['OWNER'] },
 ];
 
 export const ROLE_LABELS_CS: Record<Role, string> = {
