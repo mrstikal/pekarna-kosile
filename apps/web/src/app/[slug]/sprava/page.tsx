@@ -23,9 +23,12 @@ export default function AdminHomePage() {
     if (me.data?.role === 'STAFF') {
       router.replace(`/${slug}/sprava/vydej`);
     }
+    if (me.data?.role === 'BAKER') {
+      router.replace(`/${slug}/sprava/vyroba`);
+    }
   }, [me.data, router, slug]);
 
-  if (!me.data || me.data.role === 'STAFF') {
+  if (!me.data || me.data.role === 'STAFF' || me.data.role === 'BAKER') {
     return null;
   }
   const role = me.data.role as Role;
