@@ -40,6 +40,25 @@ export const CLOSED_REASON_LABELS: Record<string, string> = {
   EXCEPTION: 'Výjimka',
 };
 
+export const MOVEMENT_TYPE_LABELS: Record<string, string> = {
+  RECEIPT: 'Příjem',
+  CONSUMPTION: 'Spotřeba',
+  ADJUSTMENT: 'Inventura',
+  WRITE_OFF: 'Odpis',
+};
+
+export const ORDER_STATUS_LABELS: Record<string, string> = {
+  DRAFT: 'Návrh',
+  SENT: 'Odesláno',
+  RECEIVED: 'Přijato',
+};
+
+export const ORDER_STATUS_TONES: Record<string, 'neutral' | 'ok' | 'warn' | 'bad' | 'info'> = {
+  DRAFT: 'neutral',
+  SENT: 'info',
+  RECEIVED: 'ok',
+};
+
 const REASON_TEXT: Record<string, string> = {
   PREP_NOT_POSSIBLE:
     'Tento výrobek připravujeme den předem, na zvolený den ho nabídnout nemůžeme.',

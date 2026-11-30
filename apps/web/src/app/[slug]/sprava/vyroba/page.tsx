@@ -165,6 +165,14 @@ export default function ProductionPage() {
             Uvolnit ochranu pultu
           </Button>
         ) : null}
+        {view?.orderId && (role === 'OWNER' || role === 'BAKER') ? (
+          <Link
+            href={`/${slug}/sprava/objednavky/${view.orderId}`}
+            className="flex min-h-11 items-center rounded-md border border-brand-500 bg-white px-4 text-base text-brand-700 hover:bg-brand-50"
+          >
+            Zobrazit objednávku
+          </Link>
+        ) : null}
       </div>
 
       {view ? <UsageBars waves={waves} usage={view.ovenUsage} labor={view.labor} /> : null}
