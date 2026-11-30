@@ -2,22 +2,22 @@
 
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
-import { Card, PageHeader } from '@/components/ui';
-import { ROLE_LABELS_CS } from '@/components/layout/nav';
-import type { Role } from '@/components/layout/nav';
+import { Alert, PageHeader } from '@/components/ui';
+import { AlertsCard } from '@/components/dashboard/AlertsCard';
+import { ChannelsChart } from '@/components/dashboard/ChannelsChart';
+import { LowStockCard } from '@/components/dashboard/LowStockCard';
+import { OrderCard } from '@/components/dashboard/OrderCard';
+import { PricingCard } from '@/components/dashboard/PricingCard';
+import { TodayCard } from '@/components/dashboard/TodayCard';
+import { TomorrowCard } from '@/components/dashboard/TomorrowCard';
 import { useMe } from '@/lib/queries/auth';
-
-const ROLE_SENTENCES: Record<Role, string> = {
-  OWNER: 'Máte plný přístup k řízení pekárny.',
-  STAFF: 'Máte přístup k prodeji, rezervacím a zákazníkům.',
-  BAKER: 'Máte přístup k výrobě a kontrole úkolů.',
-  CUSTOMER: 'Máte přístup ke svým rezervacím.',
-};
+import { useDashboard } from '@/lib/queries/dashboard';
 
 export default function AdminHomePage() {
   const { slug } = useParams<{ slug: string }>();
   const router = useRouter();
   const me = useMe();
+  const dashboard = useDashboard(me.data?.role === 'OWNER');
 
   useEffect(() => {
     if (me.data?.role === 'STAFF') {
@@ -31,15 +31,28 @@ export default function AdminHomePage() {
   if (!me.data || me.data.role === 'STAFF' || me.data.role === 'BAKER') {
     return null;
   }
-  const role = me.data.role as Role;
+
+  if (dashboard.isError) {
+    return <Alert tone="bad">Přehled se nepodařilo načíst.</Alert>;
+  }
+
+  const data = dashboard.data;
+  if (!data) {
+    return null;
+  }
+
   return (
     <div className="space-y-4">
-      <PageHeader title={`Vítejte, ${me.data.displayName}`} />
-      <Card>
-        <p className="text-base text-neutral-700">
-          {ROLE_SENTENCES[role] ?? 'Vítejte v aplikaci.'} Vaše role: {ROLE_LABELS_CS[role] ?? me.data.role}.
-        </p>
-      </Card>
+      <PageHeader title="Přehled" />
+      <div className="grid gap-4 md:grid-cols-2">
+        <TodayCard today={data.today} slug={slug} />
+        <TomorrowCard tomorrow={data.tomorrow} slug={slug} />
+        <OrderCard order={data.order} slug={slug} />
+        <LowStockCard items={data.lowStock} slug={slug} />
+        <PricingCard pricing={data.pricing} slug={slug} />
+        <AlertsCard alerts={data.alerts} slug={slug} />
+      </div>
+      <ChannelsChart channels={data.channels} />
     </div>
   );
 }
