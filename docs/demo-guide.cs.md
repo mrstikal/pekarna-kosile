@@ -1,6 +1,20 @@
 # Demo scénář – Pekárna Košile
 
-Dvanáct kroků, které ukazují, jak aplikace řeší problémy z analýzy zákazníka. Všechny údaje jsou fiktivní. Heslo všech demo účtů je `Kosile2026!`.
+## Demo účty
+
+Všichni demo uživatelé mají heslo `Kosile2026!`. Všechny jména a další údaje jsou fiktivní.
+
+| E-mail | Role |
+|---|---|
+| `majitel@kosile.example` | OWNER (Karel Košťál) |
+| `prodavacka@kosile.example` | STAFF (Jana Malá) |
+| `pekar@kosile.example` | BAKER (Petr Vlček) |
+| `pekar2@kosile.example` | BAKER (Tomáš Holub) |
+| `zakaznik@kosile.example` | CUSTOMER (Eva Svobodová) |
+| `zakaznik2@kosile.example` | CUSTOMER (Martin Dvořák) |
+| `firma@kosile.example` | CUSTOMER (Kavárna Na Rohu, B2B) |
+
+# Dvanáct kroků, které ukazují, jak aplikace řeší problémy z analýzy zákazníka.
 
 ## 1. Telefonická rezervace
 

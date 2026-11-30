@@ -3,4 +3,5 @@
 [02-analyza.md](02-analyza.md)  
 [03-rozhodnuti-o-realizaci.md](03-rozhodnuti-o-realizaci.md)  
 [04-vstupy-pro-realizaci.md](04-vstupy-pro-realizaci.md)  
+[05-hodnoceni-zakaznikem.md](05-hodnoceni-zakaznikem.md)  
 [zakladni-plan.md](zakladni-plan.md)  
