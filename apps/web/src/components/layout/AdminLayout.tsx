@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { Button } from '@/components/ui';
 import { useLogout, useMe } from '@/lib/queries/auth';
+import { DemoBanner } from './DemoBanner';
 import { ADMIN_NAV, ROLE_LABELS_CS } from './nav';
 import type { Role } from './nav';
 
@@ -79,7 +80,10 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             </div>
           </div>
         ) : null}
-        <main className="flex-1 p-4">{children}</main>
+        <main className="flex-1 p-4">
+          <DemoBanner />
+          {children}
+        </main>
       </div>
     </div>
   );

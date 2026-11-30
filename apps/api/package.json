@@ -15,6 +15,8 @@
     "dev": "pnpm build && pnpm start",
     "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand",
     "seed:base": "pnpm build && node --env-file-if-exists=../../.env dist/seed/cli.js base",
+    "seed:demo": "pnpm build && node --env-file-if-exists=../../.env dist/seed/cli.js demo",
+    "seed:demo:e2e": "pnpm build && CLOCK_FIXED_NOW=2026-12-01T09:30:00+01:00 node --env-file-if-exists=../../.env dist/seed/cli.js demo-e2e",
     "prepare:e2e": "pnpm build && CLOCK_FIXED_NOW=2026-12-01T09:30:00+01:00 node --env-file-if-exists=../../.env dist/seed/cli.js prepare-e2e"
   },
   "dependencies": {

@@ -5,6 +5,7 @@ import { CommonModule } from './common/common.module';
 import { CustomersModule } from './customers/customers.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { DbModule } from './db/db.module';
+import { DemoModule } from './demo/demo.module';
 import { HealthModule } from './health/health.module';
 import { CostingModule } from './costing/costing.module';
 import { InventoryModule } from './inventory/inventory.module';
@@ -32,6 +33,7 @@ import { TenancyModule } from './tenancy/tenancy.module';
     PlanningModule,
     ReservationsModule,
     StandingOrdersModule,
+    DemoModule,
     JobsModule,
     HealthModule,
   ],

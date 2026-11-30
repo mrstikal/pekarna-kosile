@@ -7,6 +7,7 @@ import { Button } from '@/components/ui';
 import { useBasket } from '@/lib/basket';
 import { useLogout, useMe } from '@/lib/queries/auth';
 import { useMeta } from '@/lib/queries/meta';
+import { DemoBanner } from './DemoBanner';
 
 export function PublicLayout({ children }: { children: ReactNode }) {
   const { slug } = useParams<{ slug: string }>();
@@ -74,7 +75,10 @@ export function PublicLayout({ children }: { children: ReactNode }) {
           </nav>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
+        <DemoBanner />
+        {children}
+      </main>
       <footer className="border-t border-brand-100 bg-white px-4 py-4 text-sm text-neutral-600">
         <div className="mx-auto max-w-6xl">
           {meta.data?.tenant.address} · {meta.data?.tenant.contactPhone}

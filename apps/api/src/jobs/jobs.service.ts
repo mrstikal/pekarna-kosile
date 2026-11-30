@@ -1,10 +1,14 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { tenantSettings, tenants } from '@bakery/db';
+import { toBusinessMoment } from '@bakery/domain';
+import { demoResets, tenantSettings, tenants } from '@bakery/db';
 import type { Db } from '@bakery/db';
-import { eq } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import { ClockService } from '../common/clock.service';
+import { APP_CONFIG } from '../config';
+import type { AppConfig } from '../config';
 import { DB } from '../db/db.tokens';
+import { DemoService } from '../demo/demo.service';
 import { ConsumptionService } from '../inventory/consumption.service';
 import { RemindersService } from '../inventory/reminders.service';
 import { CyclesService } from '../planning/cycles.service';
@@ -31,6 +35,8 @@ export class JobsService {
     private readonly reminders: RemindersService,
     private readonly materializer: MaterializerService,
     private readonly jobRuns: JobRunsService,
+    private readonly demo: DemoService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   @Cron('0 * * * * *')
@@ -63,7 +69,12 @@ export class JobsService {
       consumption: 0,
       reminders: 0,
       standingOrders: 0,
+      demoReset: 0,
     };
+    if (this.demo.status().running) {
+      this.logger.log('Job tick přeskočen: probíhá obnova dema.');
+      return counts;
+    }
     const scopes = await this.tenants();
 
     for (const tenant of scopes) {
@@ -102,6 +113,34 @@ export class JobsService {
         });
       } catch (error) {
         this.logger.error(`Materializace stálých objednávek selhala pro ${tenant.id}: ${String(error)}`);
+      }
+    }
+
+    if (this.config.DEMO_MODE) {
+      const timezone = scopes[0]?.timezone ?? 'Europe/Prague';
+      const business = this.clock.business(timezone);
+      if (business.minute >= 120) {
+        const attemptRows = await this.db
+          .select({
+            startedAt: demoResets.startedAt,
+            finishedAt: demoResets.finishedAt,
+            error: demoResets.error,
+          })
+          .from(demoResets)
+          .orderBy(desc(demoResets.startedAt));
+        const todayAttempts = attemptRows.filter(
+          (row) => toBusinessMoment(row.startedAt, timezone).date === business.date,
+        );
+        const latest = todayAttempts[0];
+        const retryAfterFailure =
+          latest !== undefined &&
+          latest.finishedAt === null &&
+          todayAttempts.length < 3 &&
+          this.clock.now().getTime() - latest.startedAt.getTime() >= 60 * 60 * 1000;
+        if (latest === undefined || retryAfterFailure) {
+          this.demo.startReset();
+          counts.demoReset = 1;
+        }
       }
     }
 
