@@ -9,6 +9,8 @@ export interface QuantityStepperProps {
   max?: number;
   id?: string;
   label?: string;
+  ariaLabel?: string;
+  disabled?: boolean;
 }
 
 export function QuantityStepper({
@@ -18,6 +20,8 @@ export function QuantityStepper({
   max = 2000,
   id,
   label,
+  ariaLabel,
+  disabled = false,
 }: QuantityStepperProps) {
   const clamp = (next: number) => Math.min(max, Math.max(min, next));
 
@@ -38,8 +42,9 @@ export function QuantityStepper({
       <button
         type="button"
         aria-label="Ubrat"
+        disabled={disabled}
         onClick={() => onChange(clamp(value - 1))}
-        className="min-h-11 min-w-11 rounded-md border border-brand-500 bg-white text-lg font-semibold text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+        className="min-h-11 min-w-11 rounded-md border border-brand-500 bg-white text-lg font-semibold text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-40"
       >
         −
       </button>
@@ -47,6 +52,8 @@ export function QuantityStepper({
         id={id}
         type="number"
         inputMode="numeric"
+        aria-label={ariaLabel}
+        disabled={disabled}
         value={value}
         min={min}
         max={max}
@@ -57,8 +64,9 @@ export function QuantityStepper({
       <button
         type="button"
         aria-label="Přidat"
+        disabled={disabled}
         onClick={() => onChange(clamp(value + 1))}
-        className="min-h-11 min-w-11 rounded-md border border-brand-500 bg-white text-lg font-semibold text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+        className="min-h-11 min-w-11 rounded-md border border-brand-500 bg-white text-lg font-semibold text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-40"
       >
         +
       </button>

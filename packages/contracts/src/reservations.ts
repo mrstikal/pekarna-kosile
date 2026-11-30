@@ -63,6 +63,12 @@ export interface AvailabilitySlotDto {
 
 export interface AvailabilityProductDto {
   productId: string;
+  code: string;
+  name: string;
+  category: 'BREAD' | 'ROLLS' | 'SWEET' | 'SEASONAL';
+  weightG: number;
+  priceHalers: number;
+  sortOrder: number;
   state: 'OPEN' | 'CLOSED';
   unavailableReason: string | null;
   slots: AvailabilitySlotDto[];

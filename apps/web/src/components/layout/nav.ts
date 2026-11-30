@@ -2,6 +2,10 @@ export type Role = 'OWNER' | 'STAFF' | 'BAKER' | 'CUSTOMER';
 
 export const ADMIN_NAV: { href: string; label: string; roles: Role[] }[] = [
   { href: 'sprava', label: 'Přehled', roles: ['OWNER', 'STAFF', 'BAKER'] },
+  { href: 'sprava/rezervace/nova', label: 'Nová rezervace', roles: ['OWNER', 'STAFF'] },
+  { href: 'sprava/vydej', label: 'Výdej', roles: ['OWNER', 'STAFF'] },
+  { href: 'sprava/rezervace', label: 'Rezervace', roles: ['OWNER', 'STAFF'] },
+  { href: 'sprava/zakaznici', label: 'Zákazníci', roles: ['OWNER', 'STAFF'] },
 ];
 
 export const ROLE_LABELS_CS: Record<Role, string> = {

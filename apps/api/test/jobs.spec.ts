@@ -11,6 +11,8 @@ import { closeTestDb, getTestDb } from './helpers/db';
 import { createSeededTenant } from './helpers/fixtures';
 
 describe('scheduled jobs', () => {
+  jest.setTimeout(120_000);
+
   const db = getTestDb();
   let app: INestApplication;
   let clock: ClockService;

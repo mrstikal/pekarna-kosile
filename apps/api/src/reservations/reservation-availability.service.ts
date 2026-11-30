@@ -2,9 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { AvailabilityDto, AvailabilityProductDto } from '@bakery/contracts';
 import type { SlotDef } from '@bakery/domain';
 import { addDays, dayInfo, slotAvailability } from '@bakery/domain';
-import { pickupSlots } from '@bakery/db';
+import { pickupSlots, products } from '@bakery/db';
 import type { Db } from '@bakery/db';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { ClockService } from '../common/clock.service';
 import { DB } from '../db/db.tokens';
 import { AvailabilityService } from '../planning/availability.service';
@@ -37,12 +37,18 @@ export class ReservationAvailabilityService {
       .from(pickupSlots)
       .where(eq(pickupSlots.tenantId, tenantId))
       .orderBy(asc(pickupSlots.sortOrder));
+    const productRows = await this.db
+      .select()
+      .from(products)
+      .where(and(eq(products.tenantId, tenantId), eq(products.isActive, true)));
+    const productById = new Map(productRows.map((row) => [row.id, row]));
 
     const productsDto: AvailabilityProductDto[] = [];
     for (const product of input.ctx.products) {
       if (onlineOnly && !product.onlineReservable) {
         continue;
       }
+      const row = productById.get(product.id);
       const horizon =
         product.category === 'SEASONAL'
           ? input.ctx.settings.seasonalHorizonDays
@@ -51,15 +57,21 @@ export class ReservationAvailabilityService {
       if (date > addDays(now.date, horizon)) {
         unavailableReason = 'BEYOND_HORIZON';
       }
-      const slots = slotRows.map((row) => ({
-        slotId: row.id,
+      const slots = slotRows.map((slot) => ({
+        slotId: slot.id,
         available:
           unavailableReason === 'BEYOND_HORIZON'
             ? 0
-            : slotAvailability(input, product, toSlotDef(row), free, channel, now),
+            : slotAvailability(input, product, toSlotDef(slot), free, channel, now),
       }));
       productsDto.push({
         productId: product.id,
+        code: product.code,
+        name: product.name,
+        category: product.category,
+        weightG: row?.weightG ?? 0,
+        priceHalers: row?.priceHalers ?? 0,
+        sortOrder: product.sortOrder,
         state: unavailableReason === null ? 'OPEN' : 'CLOSED',
         unavailableReason,
         slots,

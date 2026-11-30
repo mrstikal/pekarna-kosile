@@ -1,5 +1,7 @@
 'use client';
 
+import { useParams, useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 import { Card, PageHeader } from '@/components/ui';
 import { ROLE_LABELS_CS } from '@/components/layout/nav';
 import type { Role } from '@/components/layout/nav';
@@ -13,8 +15,17 @@ const ROLE_SENTENCES: Record<Role, string> = {
 };
 
 export default function AdminHomePage() {
+  const { slug } = useParams<{ slug: string }>();
+  const router = useRouter();
   const me = useMe();
-  if (!me.data) {
+
+  useEffect(() => {
+    if (me.data?.role === 'STAFF') {
+      router.replace(`/${slug}/sprava/vydej`);
+    }
+  }, [me.data, router, slug]);
+
+  if (!me.data || me.data.role === 'STAFF') {
     return null;
   }
   const role = me.data.role as Role;
