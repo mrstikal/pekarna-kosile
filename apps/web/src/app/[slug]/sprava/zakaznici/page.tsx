@@ -102,8 +102,8 @@ export default function CustomersPage() {
               {(customers.data ?? []).map((customer) => (
                 <TR
                   key={customer.id}
-                  className="cursor-pointer hover:bg-brand-50"
-                  onClick={() => setSelectedId(customer.id)}
+                  aria-label={customer.name}
+                  onActivate={() => setSelectedId(customer.id)}
                 >
                   <TD>{customer.name}</TD>
                   <TD>{formatPhone(customer.phone)}</TD>

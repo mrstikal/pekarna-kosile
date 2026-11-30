@@ -1,14 +1,17 @@
 'use client';
 
-import { useParams, useRouter } from 'next/navigation';
-import { useState } from 'react';
-import { Alert, Button, Card, Checkbox, Field, Input, PageHeader } from '@/components/ui';
+import Link from 'next/link';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
+import { Alert, Button, Card, Checkbox, Field, Input, PageHeader, Spinner } from '@/components/ui';
 import { ApiError } from '@/lib/api';
 import { useRegister } from '@/lib/queries/auth';
+import { nextQuery, safeNextPath } from '@/lib/safe-next';
 
-export default function RegisterPage() {
+function RegisterForm() {
   const { slug } = useParams<{ slug: string }>();
   const router = useRouter();
+  const search = useSearchParams();
   const register = useRegister();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -29,7 +32,7 @@ export default function RegisterPage() {
             setPending(true);
             return;
           }
-          router.push(`/${slug}`);
+          router.push(safeNextPath(search.get('next')) ?? `/${slug}`);
         },
         onError: (err) => {
           setError(err instanceof ApiError ? err.message : 'Registrace se nepodařila.');
@@ -73,7 +76,12 @@ export default function RegisterPage() {
           </Field>
           <label className="flex items-start gap-3 text-base">
             <Checkbox checked={consent} onChange={(e) => setConsent(e.target.checked)} required />
-            <span>Souhlasím se zpracováním osobních údajů</span>
+            <span>
+              Souhlasím se{' '}
+              <Link href={`/${slug}/ochrana-udaju`} className="text-brand-700 underline hover:text-brand-600">
+                zpracováním osobních údajů
+              </Link>
+            </span>
           </label>
           {error ? <Alert tone="bad">{error}</Alert> : null}
           <Button type="submit" loading={register.isPending} disabled={!consent} className="w-full">
@@ -81,6 +89,29 @@ export default function RegisterPage() {
           </Button>
         </form>
       </Card>
+      <p className="text-center text-base text-neutral-700">
+        Už máte účet?{' '}
+        <Link
+          href={`/${slug}/prihlaseni${nextQuery(search.get('next'))}`}
+          className="font-medium text-brand-700 underline hover:text-brand-600"
+        >
+          Přihlaste se
+        </Link>
+      </p>
     </div>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex justify-center py-12">
+          <Spinner />
+        </div>
+      }
+    >
+      <RegisterForm />
+    </Suspense>
   );
 }

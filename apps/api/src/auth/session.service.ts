@@ -59,4 +59,9 @@ export class SessionService {
   async revoke(rawToken: string): Promise<void> {
     await this.db.delete(sessions).where(eq(sessions.tokenHash, hashToken(rawToken)));
   }
+
+  /** Ends every session of a user, e.g. after the owner removed the account or changed its role or password. */
+  async revokeAllForUser(userId: string, tx?: Pick<Db, 'delete'>): Promise<void> {
+    await (tx ?? this.db).delete(sessions).where(eq(sessions.userId, userId));
+  }
 }

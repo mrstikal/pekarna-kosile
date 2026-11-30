@@ -12,12 +12,14 @@ import { CATEGORY_LABELS } from '@/lib/labels';
 import { usePublicCatalog } from '@/lib/queries/catalog';
 import { useMeta } from '@/lib/queries/meta';
 import { usePublicAvailability } from '@/lib/queries/public';
+import { usePublicWorkday } from '@/lib/workday';
 
 const CATEGORY_ORDER: PublicProductDto['category'][] = ['BREAD', 'ROLLS', 'SWEET', 'SEASONAL'];
 
 export default function CatalogPage() {
   const { slug } = useParams<{ slug: string }>();
   const meta = useMeta();
+  const workday = usePublicWorkday();
   const catalog = usePublicCatalog();
   const basket = useBasket(slug);
   const [date, setDate] = useState('');
@@ -26,17 +28,19 @@ export default function CatalogPage() {
   const availability = usePublicAvailability(date);
 
   useEffect(() => {
-    if (!meta.data || !basket.loaded || date) {
+    if (!meta.data || !workday || !basket.loaded || date) {
       return;
     }
-    const initialDate = basket.basket.date || meta.data.now.date;
+    // A basket from an earlier day (or from today after closing time) does not decide the default day.
+    const initialDate =
+      basket.basket.date && basket.basket.date >= workday.defaultDate ? basket.basket.date : workday.defaultDate;
     const initialSlot =
       basket.basket.date === initialDate && basket.basket.slotId
         ? basket.basket.slotId
         : (meta.data.slots[0]?.id ?? '');
     setDate(initialDate);
     setSlotId(initialSlot);
-  }, [meta.data, basket.loaded, basket.basket.date, basket.basket.slotId, date]);
+  }, [meta.data, workday, basket.loaded, basket.basket.date, basket.basket.slotId, date]);
 
   useEffect(() => {
     if (!meta.data || !availability.data || !slotId) {
@@ -137,7 +141,7 @@ export default function CatalogPage() {
     <div className="space-y-6">
       <PageHeader title="Nabídka" description="Vyberte den, výdejní okno a přidejte výrobky do košíku." />
       <div className="space-y-2">
-        <PortalDayPicker
+        <PortalDayPicker hideToday={workday?.hideToday ?? false}
           date={date}
           onChange={(next) => {
             setDate(next);

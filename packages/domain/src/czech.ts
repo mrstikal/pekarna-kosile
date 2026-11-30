@@ -57,3 +57,11 @@ export function formatPhone(phone: string): string {
   }
   return `+420 ${match[1]} ${match[2]} ${match[3]}`;
 }
+
+/** "Poslední kus", "Poslední 3 kusy", "Posledních 5 kusů". */
+export function lastPiecesCs(count: number): string {
+  if (count === 1) {
+    return 'Poslední kus';
+  }
+  return `${pluralCs(count, 'Poslední', 'Poslední', 'Posledních')} ${count} ${pluralCs(count, 'kus', 'kusy', 'kusů')}`;
+}

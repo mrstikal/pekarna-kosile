@@ -1,10 +1,12 @@
 'use client';
 
+import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { Alert, Button, Card, Field, Input, PageHeader, Spinner } from '@/components/ui';
 import { ApiError } from '@/lib/api';
 import { useLogin } from '@/lib/queries/auth';
+import { nextQuery, safeNextPath } from '@/lib/safe-next';
 
 function LoginForm() {
   const { slug } = useParams<{ slug: string }>();
@@ -22,21 +24,7 @@ function LoginForm() {
       { email, password },
       {
         onSuccess: (me) => {
-          const rawNext = search.get('next');
-          let safeNext: string | null = null;
-          if (rawNext) {
-            try {
-              const resolved = new URL(rawNext, window.location.origin);
-              if (
-                resolved.origin === window.location.origin &&
-                !resolved.pathname.startsWith('//')
-              ) {
-                safeNext = `${resolved.pathname}${resolved.search}${resolved.hash}`;
-              }
-            } catch {
-              safeNext = null;
-            }
-          }
+          const safeNext = safeNextPath(search.get('next'));
           const target =
             me.role === 'CUSTOMER' ? (safeNext ?? `/${slug}`) : `/${slug}/sprava`;
           router.push(target);
@@ -72,6 +60,15 @@ function LoginForm() {
           </Button>
         </form>
       </Card>
+      <p className="text-center text-base text-neutral-700">
+        Nemáte účet?{' '}
+        <Link
+          href={`/${slug}/registrace${nextQuery(search.get('next'))}`}
+          className="font-medium text-brand-700 underline hover:text-brand-600"
+        >
+          Zaregistrujte se
+        </Link>
+      </p>
     </div>
   );
 }

@@ -64,7 +64,7 @@ export function WavesSlotsTab({
             <THead>
               <TR>
                 <TH>Název</TH>
-                <TH>Začátek práce</TH>
+                <TH>Začátek přípravy těsta</TH>
                 <TH>Start pece</TH>
                 <TH>Hotovo</TH>
                 <TH>Akce</TH>
@@ -89,7 +89,7 @@ export function WavesSlotsTab({
                   </TD>
                   <TD>
                     <input
-                      aria-label="Začátek práce"
+                      aria-label="Začátek přípravy těsta"
                       type="time"
                       value={row.start}
                       onChange={(event) =>

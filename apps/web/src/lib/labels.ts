@@ -109,3 +109,9 @@ export function parseSlotLabel(label: string): { start: number; end: number } | 
     end: parseMinute(`${match[3]}:${match[4]}`),
   };
 }
+
+/** Employee roles as the owner assigns them (gender-neutral). */
+export const EMPLOYEE_ROLE_LABELS: Record<'STAFF' | 'BAKER', string> = {
+  STAFF: 'Prodavač(ka)',
+  BAKER: 'Pekař(ka)',
+};

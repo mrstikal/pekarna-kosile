@@ -375,7 +375,7 @@ Each feature module has a `<area>.module.ts`, one or more controllers and servic
   - `Input`, `Select`, `Textarea`, `Checkbox`
   - `Field` (label, hint, error)
   - `Card`, `Badge` (tones `neutral | ok | warn | bad | info`), `Alert` (same tones)
-  - `Table` (`Table`, `THead`, `TBody`, `TR`, `TH`, `TD`)
+  - `Table` (`Table`, `THead`, `TBody`, `TR`, `TH`, `TD`). Every part forwards the native element props. A clickable row uses `TR onActivate`, which adds click, Enter/Space, `tabIndex` and focus styles.
   - `Dialog` (wraps `<dialog>` with `open` and `onClose`), `Tabs`
   - `Spinner`, `EmptyState`, `PageHeader`
   - `QuantityStepper` (− / number input / +, `min`, `max`, keyboard arrows)
@@ -462,7 +462,7 @@ Never log passwords, session tokens or full request bodies.
 | Product | výrobek | Sold item with a recipe, price, bake program and allowed waves. |
 | Bake program | program pečení | A load type on one oven/fryer with a fixed cycle time; one load contains only products of one program. |
 | Unit | plech / místo | Capacity unit of an oven/fryer load. Rotary oven: trays (16 per load). Deck oven: places (80 per load). Fryer: pieces (22 per batch). A product defines `piecesPerUnit`. |
-| Wave | vlna pečení | Production batch of the day with `startMinute`, `ovenStartMinute` and `readyMinute`: Ranní (3:30, 4:15, 6:45), Dopolední (6:45, 6:45, 8:45), Polední (8:45, 9:15, 12:30). |
+| Wave | vlna pečení | Production batch of the day with `startMinute`, `ovenStartMinute` and `readyMinute`: Ranní (3:30, 4:15, 6:45), Dopolední (4:15, 6:45, 8:45), Polední (6:45, 9:15, 12:30). `startMinute` is the earliest start of dough preparation for the wave (UI: "Začátek přípravy těsta"); a later wave's doughs are mixed while the previous wave bakes. |
 | Pickup slot | výdejní okno | 7–9, 9–11, 11–13, 13–15. A slot is served by waves whose `readyMinute ≤ slot.startMinute`. |
 | Walk-in | prodej z pultu | Quantity planned for customers without a reservation. |
 | Prep-day-before product | výrobek z těsta den předem | Product whose dough is made the previous afternoon in the prep window (12:30–15:00) and baked the next morning (retarder). Pilot: `CHLEB_KOSILE`, `CROISSANT`. |
@@ -691,16 +691,19 @@ Steps:
 - The owner may set or clear a quantity per `(X, product, wave)` while the product-day is open and `X ≥ today`. The override replaces the forecast.
 - Rejected when closed: `RULE_VIOLATION PLAN_CLOSED` "Plán pro tento den je už uzavřený."
 
-**B6.7 Timeline** (`buildTimeline(plan, ctx)`) is information for bakers. It never changes quantities.
-- **Oven and fryer tasks:**
-  - Per wave and resource, schedule loads sequentially from `wave.ovenStartMinute` in packing order.
-  - Each task lasts `program.cycleMinutes`.
-  - Key: `BAKE:<waveCode>:<resourceCode>:<n>` (n from 1).
-  - Title: `"<program name> – sázka <n>"`. Detail: product names with pieces.
+**B6.7 Timeline** (`buildTimeline(plan, ctx)`) is information for bakers. It never changes quantities. Proofing times are not modelled; the timeline only guarantees that no load is baked before its dough is mixed and that a mixer or oven never runs two tasks at once.
+
+- **Oven sequence:**
+  - Per wave and oven or fryer (ascending `sortOrder`), list the loads in packing order (programs by `sortOrder`, loads by index).
+  - Each load lasts `program.cycleMinutes`.
+  - Key: `BAKE:<waveCode>:<resourceCode>:<n>`, with `n` counted per resource (stable for check-offs).
+  - Title: `"<program name> – sázka <m>"`, with `m` counted per program within the wave. Detail: `"<resource name>: <product> <pieces> ks, …"`.
 - **Mixer tasks:**
-  - Per wave, for every DOUGH intermediate with a mixer used by non-prep items: `grams = Σ planned × doughGramsPerPiece`, `batches = ceil(grams / mixer.capacityUnits)`, grams split evenly (integers, the remainder goes to the first batch).
-  - Schedule per mixer sequentially from `wave.startMinute`, in the order of the lowest `sortOrder` of the products using the dough. Each batch lasts `mixer.cycleMinutes`.
-  - Key: `MIX:<waveCode>:<intermediateCode>:<n>`. Title: `"<intermediate name> – dávka <n>/<batches> (<formatQuantity> )"`.
+  - Doughs of a wave: every DOUGH intermediate with a mixer used by non-prep items. `grams = Σ planned × doughGramsPerPiece`, `batches = ceil(grams / mixer.capacityUnits)`, grams split evenly (integers, the remainder goes to the first batch).
+  - **Order:** by `needBy` ascending, where `needBy` = the earliest naive start of a load containing a product that uses the dough (naive start = loads back-to-back from `wave.ovenStartMinute`). Ties go to the lowest product `sortOrder`, then the code.
+  - **Mixers run continuously through the day:** waves in `sortOrder`; each batch starts at `max(mixer free time, wave.startMinute)` and lasts `mixer.cycleMinutes`.
+  - Key: `MIX:<waveCode>:<intermediateCode>:<n>`. Title: `"<intermediate name> – dávka <n>/<batches> (<formatQuantity>)"`. Detail: the mixer name.
+- **Oven tasks:** a load starts at `max(oven free time, wave.ovenStartMinute, end of the last batch of every non-prep dough of its products)`.
 - **Shaping tasks:**
   - One per product per wave. Start = end of the last batch of its first mixer dough in that wave, or `wave.startMinute` when there is none.
   - Duration `ceil(planned × laborSeconds / 60)`. They are not resource-checked.
@@ -708,9 +711,9 @@ Steps:
 - **Prep tasks** for the next day's prep items (shown on day `X` for items of `X+1`):
   - Sequential from `prepWindowStartMinute`, one per product, duration `ceil(planned × prepLaborSeconds / 60)`.
   - Key: `PREP:<productCode>`. Title: `"Příprava na zítřek: <name> <qty> ks"`.
-- **Warnings:**
-  - `MIXER_LATE` when a mixer task of a wave ends after `wave.ovenStartMinute + 30`;
-  - `OVEN_LATE` when an oven task ends after `wave.readyMinute`.
+- **Warnings:** at most one `OVEN_LATE` per wave and oven, when its last load ends after `wave.readyMinute`. The message is `"<resource name>: vlna <wave> bude upečená až v <H:MM>, má být hotová v <H:MM>."` followed by one of these:
+  - when a load of that oven waited for dough: "Pec čeká na zadělání těsta. Začátek přípravy těsta pro vlnu lze posunout dřív v Provozu, nebo snižte množství pro pult.";
+  - otherwise: "Sázky se do vlny nevejdou. Snižte množství pro pult."
 
 **B6.8 Scheduled jobs** (E24). Every minute, for every tenant, in this order. Each task is idempotent and catches its own errors:
 1. `ensureDueCyclesClosed`.
@@ -949,6 +952,7 @@ Only purchased ingredients with `packs > 0` get a line. Each line stores `needQt
 | catalog admin, operations config | ✓ | – | – | – | – |
 | costing, pricing, overheads, dashboard | ✓ | – | – | – | – |
 | e-mail outbox | ✓ | ✓ | – | – | – |
+| employees (add, edit, remove STAFF and BAKER accounts) | ✓ | – | – | – | – |
 | demo reset | ✓ (only when `DEMO_MODE`) | – | – | – | – |
 
 ### B14 Database schema
@@ -1033,7 +1037,7 @@ All paths are relative to `/api/t/:slug`, except `/api/health`. "Stage" is the s
 | Method and path | Roles | Body / query | Response | Stage |
 |---|---|---|---|---|
 | GET `/api/health` | public | – | `{ status: 'ok', db: 'ok' }` (runs `select 1`) | E02/E04 |
-| GET `/meta` | public | – | `MetaDto`: `tenant {slug,name,address,contactPhone}`, `now {date,minute}`, `demoMode`, `settings` (all minute and limit fields of tenant_settings except supplier fields), `slots [{id,startMinute,endMinute}]`, `waves [{id,code,name,readyMinute}]` | E11 |
+| GET `/meta` | public | – | `MetaDto`: `tenant {slug,name,address,contactPhone}`, `now {date,minute,bakerShiftEndMinute}` (end of today's last shift, or the closing time when no shift is planned today), `demoMode`, `settings` (all minute and limit fields of tenant_settings except supplier fields), `slots [{id,startMinute,endMinute}]`, `waves [{id,code,name,readyMinute}]` | E11 |
 | POST `/auth/login` | public, rate-limited | `LoginInput {email,password}` | `MeDto`, sets cookie | E11 |
 | POST `/auth/logout` | any logged in | `{}` | 204, deletes the session, clears the cookie | E11 |
 | GET `/auth/me` | any logged in | – | `MeDto {id,email,role,displayName,customer:{id,name,phone,email}\|null,pendingLink}` | E11 |
@@ -1101,6 +1105,10 @@ All paths are relative to `/api/t/:slug`, except `/api/health`. "Stage" is the s
 | POST `/products/:id/apply-price` | OWNER | `ApplyPriceInput {priceHalers}` | `ProductDto` | E23 |
 | GET `/dashboard` | OWNER | – | `DashboardDto` (B12) | E23 |
 | GET `/emails` | OWNER, STAFF | `{limit?≤200}` | `EmailDto[]` (newest first) | E23 |
+| GET `/employees` | OWNER | – | `EmployeeDto[]` `{id,displayName,email,role: STAFF\|BAKER,createdAt}`: active employees sorted by name; owners and customers are not listed | post-plan |
+| POST `/employees` | OWNER | `EmployeeInput {displayName 2–100, email, role: STAFF\|BAKER, password ≥ 8}` | `EmployeeDto` (201). The e-mail of a removed employee restores that account; any other existing e-mail → 409 `EMAIL_TAKEN` "Tento e-mail už používá jiný účet." | post-plan |
+| PUT `/employees/:id` | OWNER | `EmployeeUpdateInput {displayName, email, role, password?: ≥ 8 or ''}` | `EmployeeDto`. A change of role, e-mail or password ends the employee's sessions. Owners, customers, removed accounts and other tenants → 404 | post-plan |
+| DELETE `/employees/:id` | OWNER | `{}` | 204. Deactivates the account (`is_active = false`, the row stays for history) and ends its sessions | post-plan |
 | POST `/demo/reset` | OWNER (`DEMO_MODE` only, else 404) | `{}` | 202 `{ resetId }` | E33 |
 | GET `/demo/reset-status` | public (`DEMO_MODE` only) | – | `{ running, lastFinishedAt, lastError }` | E33 |
 
@@ -1113,16 +1121,23 @@ All paths are relative to `/api/t/:slug`, except `/api/health`. "Stage" is the s
 ### B16 Web pages
 
 All pages live under `src/app/[slug]/`. The root `/` redirects to `/kosile`.
-- **Public pages** use `PublicLayout`: header with the bakery name, links *Nabídka*, *Moje rezervace*, *Pravidla* and *Přihlásit / Odhlásit*, and a basket badge.
+- **Public pages** use `PublicLayout`: header with the bakery name, links *Nabídka*, *Moje rezervace*, *Pravidla*, *Přihlásit* and *Registrace* for visitors (*Odhlásit* when logged in), and a basket badge.
 - **Admin pages** live under `sprava/` and use `AdminLayout`. Its navigation is filtered by role (B13) and includes the user name and logout.
 - In demo mode every page shows the `DemoBanner` (E33).
+- **Default day after the working day** (domain `workdayStart`, web `lib/workday.ts`). The day ends:
+  - for STAFF users and the public catalog: at `closingMinute`;
+  - for BAKER users: at `now.bakerShiftEndMinute`;
+  - for the OWNER: never.
+
+  After the end, or when the bakery is closed today, the day pickers of the catalog, the new reservation, the pickup page and the production plan hide "Dnes", and the default date is the next open day. The day closure keeps today.
+- The admin sidebar shows "Odhlásit" directly under the user name.
 
 | Route | Roles | Content | Stage |
 |---|---|---|---|
-| `/[slug]` | public | Catalog. **Day picker:** buttons for open days from `/public/days`. The label is `formatDateShortCs(date)`, with the prefix "Dnes – " for today and "Zítra – " for tomorrow (for example "Zítra – st 2. 12."). **Slot picker:** 4 buttons, disabled when available = 0 for all products. **Products by category:** card with name, weight, price, allergen codes (with names in `title`), availability badge ("Skladem 24 ks" / "Posledních 3 ks" when ≤ 5 / "Vyprodáno" / reason text) and a QuantityStepper limited to the available quantity. "Přidat do košíku". | E27 |
+| `/[slug]` | public | Catalog. **Day picker:** buttons for open days from `/public/days`. The label is `formatDateShortCs(date)`, with the prefix "Dnes – " for today and "Zítra – " for tomorrow (for example "Zítra – st 2. 12."). **Slot picker:** 4 buttons, disabled when available = 0 for all products. **Products by category:** card with name, weight, price, allergen codes (with names in `title`), availability badge ("K dispozici" / `lastPiecesCs(n)` when ≤ 5, i.e. "Poslední kus", "Poslední 3 kusy", "Posledních 5 kusů" / "Vyprodáno" / reason text) and a QuantityStepper limited to the available quantity. "Přidat do košíku". | E27 |
 | `/[slug]/kosik` | public (login to submit) | Basket stored in `localStorage` (`basket:<slug>` = `{date, slotId, lines}`); one date and slot per basket, changing either asks before clearing. Lines, total, note, "Odeslat rezervaci". Unauthenticated users go to `/prihlaseni?next=/kosik`. Shows a success state with the number, or the API error list. | E27 |
-| `/[slug]/prihlaseni` | public | E-mail and password. After login, redirect: CUSTOMER → `next` or `/[slug]`; others → `/[slug]/sprava`. | E25 |
-| `/[slug]/registrace` | public | Name, e-mail, phone, password (≥ 8), consent checkbox linking `/ochrana-udaju`. On `pendingLink`, show "Váš účet čeká na potvrzení v prodejně. Ozveme se vám." | E25 |
+| `/[slug]/prihlaseni` | public | E-mail and password. After login, redirect: CUSTOMER → `next` or `/[slug]`; others → `/[slug]/sprava`. Link "Nemáte účet? Zaregistrujte se" to the registration, keeping `next`. | E25 |
+| `/[slug]/registrace` | public | Name, e-mail, phone, password (≥ 8), consent checkbox linking `/ochrana-udaju`. On success redirect to the safe `next` or `/[slug]`; on `pendingLink`, show "Váš účet čeká na potvrzení v prodejně. Ozveme se vám." Link "Už máte účet? Přihlaste se", keeping `next`. | E25 |
 | `/[slug]/moje-rezervace` | CUSTOMER | Upcoming and past reservations; "Zrušit" when `canCancel`. | E27 |
 | `/[slug]/pravidla` | public | Rules rendered from `/meta` settings: cutoff, horizon, same-day lead, limits, no-shows, payment at pickup. | E27 |
 | `/[slug]/ochrana-udaju` | public | Short fictional privacy notice (controller, purposes, legal basis = reservation contract, retention 24 months after the last reservation, rights, contact). | E27 |
@@ -1138,6 +1153,7 @@ All pages live under `src/app/[slug]/`. The root `/` redirects to `/kosile`.
 | `/[slug]/sprava/objednavky`, `/[id]` (+ `/[id]/tisk`) | OWNER, BAKER (view, receive) | Purchase orders. | E29 |
 | `/[slug]/sprava/katalog/suroviny`, `/polotovary`, `/vyrobky` | OWNER | Catalog admin. | E30 |
 | `/[slug]/sprava/provoz` | OWNER | Operations settings. | E31 |
+| `/[slug]/sprava/zamestnanci` | OWNER | Employees: table (Jméno, E-mail, Role "Prodavač(ka)"/"Pekař(ka)"), "Přidat zaměstnance", "Upravit" and "Smazat" with a confirmation explaining that the name stays in the history. | post-plan |
 | `/[slug]/sprava/naklady` | OWNER | Overheads, pricing, simulation. | E32 |
 | `/[slug]/sprava/emaily` | OWNER, STAFF | Outbox. | E32 |
 
@@ -1696,7 +1712,7 @@ export interface PlanContext { products: ProductPlanDef[]; programs: BakeProgram
 - `planning.ts`:
   - `interface DemandLine { productId: string; waveId: string; reserved: number; walkin: number; frozen: boolean; frozenPlanned?: number }`;
   - `interface PlanItem { productId: string; waveId: string; reserved: number; walkin: number; safety: number; fillup: number; planned: number; frozen: boolean }`;
-  - `interface PlanWarning { code: 'WALKIN_CAPPED' | 'OVER_CAPACITY' | 'MIXER_LATE' | 'OVEN_LATE'; message: string; productId?: string; waveId?: string }`;
+  - `interface PlanWarning { code: 'WALKIN_CAPPED' | 'OVER_CAPACITY' | 'OVEN_LATE'; message: string; productId?: string; waveId?: string }`;
   - `interface DayPlan { date: LocalDate; items: PlanItem[]; loadsByWave: Record<string, Load[]>; ovenUsage: { waveId: string; resourceId: string; usedMinutes: number; availableMinutes: number }[]; labor: { usedMinutes: number; availableMinutes: number }; warnings: PlanWarning[] }`;
   - `buildDayPlan(ctx: PlanContext, date: LocalDate, demand: DemandLine[], opts: { capWalkin: boolean; applyFillUp: boolean; extraLaborMinutes: number }): DayPlan` (B6.2);
   - `planFits(ctx, date, items: PlanItem[], extraLaborMinutes): boolean`;
@@ -2656,7 +2672,7 @@ export default defineConfig({
 **Instructions:**
 1. **Availability badge:**
    - `available > 5` → "K dispozici";
-   - `1–5` → "Posledních <n> ks" (tone warn, with `pluralCs`);
+   - `1–5` → `lastPiecesCs(n)` ("Poslední kus", "Poslední 3 kusy", "Posledních 5 kusů"; tone warn);
    - `0` with a reason → the reason text: `PREP_NOT_POSSIBLE` uses the B4.4 text, `OUT_OF_SEASON` "Mimo sezónu", `DAY_CLOSED` "V tento den máme zavřeno";
    - `0` with `BEYOND_HORIZON` → "Tak daleko dopředu zatím nerezervujeme";
    - `0` without a reason → "Vyprodáno".
@@ -2724,7 +2740,7 @@ export default defineConfig({
    - a table with Výrobek, Upečeno, Vydané rezervace, Nevyzvednuté, K prodeji, then inputs "Zbylo (ks)" and "Vyprodáno v" (`type="time"`, optional);
    - "Uložit uzávěrku" → "Uzávěrka uložena."
 4. **`production.spec.ts`:**
-   1. `pekar@` login → URL ends with `/sprava/vyroba`; the tasks list contains "Bílé pečivo – sázka 1" and "4:15". Check that task, reload, it is still checked.
+   1. `pekar@` login → URL ends with `/sprava/vyroba`; the tasks list contains "Bílé pečivo – sázka 1" and "4:15" (the first deck and fryer loads; the roll load waits for its dough). Check the roll task, reload, it is still checked.
    2. `majitel@` → Výroba → date `2026-12-03` → Položky → "Upravit pult" for Rohlík tukový → Polední 50 → save → the row shows 50 and "upraveno". Then "Uzavřít plán a připravit objednávku" → confirm → "Objednávka surovin byla vytvořena".
    3. `prodavacka@` → Uzávěrka dne → Rohlík tukový "Zbylo" 12 → save → reload shows 12.
    4. `majitel@` → Výroba → Dnes → "Uvolnit ochranu pultu" → confirm → success message.
@@ -2856,7 +2872,7 @@ export default defineConfig({
    - the form "Přidat výjimku" (Datum, Otevřeno / Zavřeno, Poznámka);
    - the exceptions list with "Odebrat".
 4. **"Směny":** an editable table (Den, Od, Do, Počet pekařů), "Přidat směnu", "Uložit směny".
-5. **"Vlny a okna":** waves (Název, Začátek práce, Start pece, Hotovo) with a save per row; slots (Od, Do) with one save.
+5. **"Vlny a okna":** waves (Název, Začátek přípravy těsta, Start pece, Hotovo) with a save per row; slots (Od, Do) with one save.
 6. **"Stroje":** resources of kind MIXER, OVEN, FRYER and LABOR (Název, Kapacita, Cyklus, Efektivita %) and bake programs (Název, Pec, Cyklus).
 7. **Standing orders page** (heading "Stálé objednávky"):
    - a table with Zákazník, Okno, Dny ("Po, Út, St"), Platnost, Položky, Aktivní;

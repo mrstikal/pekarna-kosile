@@ -44,18 +44,16 @@ export function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen">
       <aside className="hidden w-56 shrink-0 flex-col border-r border-brand-100 bg-white p-4 lg:flex">
-        <div className="mb-4">
+        <div className="mb-4 border-b border-brand-100 pb-4">
           <p className="text-lg font-semibold text-brand-700">Správa pekárny</p>
           <p className="text-sm text-neutral-600">
             {me.data?.displayName} · {ROLE_LABELS_CS[role]}
           </p>
-        </div>
-        {nav}
-        <div className="mt-auto pt-4">
-          <Button variant="ghost" onClick={handleLogout} loading={logout.isPending} className="w-full">
+          <Button variant="secondary" onClick={handleLogout} loading={logout.isPending} className="mt-3 w-full">
             Odhlásit
           </Button>
         </div>
+        {nav}
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">

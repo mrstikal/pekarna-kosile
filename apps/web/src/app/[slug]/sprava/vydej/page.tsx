@@ -9,11 +9,13 @@ import { Alert, Button, Dialog, Input, PageHeader, Tabs } from '@/components/ui'
 import { ReservationCard } from '@/components/reservations/ReservationCard';
 import { slotLabel } from '@/lib/labels';
 import { useMeta } from '@/lib/queries/meta';
+import { useStaffWorkday } from '@/lib/workday';
 import { useChangeReservationStatus, useReservations } from '@/lib/queries/reservations';
 
 export default function PickupPage() {
   const { slug } = useParams<{ slug: string }>();
   const meta = useMeta();
+  const workday = useStaffWorkday();
   const [date, setDate] = useState('');
   const [slotId, setSlotId] = useState('');
   const [search, setSearch] = useState('');
@@ -23,12 +25,12 @@ export default function PickupPage() {
   const changeStatus = useChangeReservationStatus();
 
   useEffect(() => {
-    if (!meta.data || date) {
+    if (!meta.data || !workday || date) {
       return;
     }
-    setDate(meta.data.now.date);
+    setDate(workday.defaultDate);
     setSlotId(meta.data.slots[0]?.id ?? '');
-  }, [meta.data, date]);
+  }, [meta.data, workday, date]);
 
   if (!meta.data || !date) {
     return null;
@@ -83,10 +85,15 @@ export default function PickupPage() {
         <Button variant="secondary" onClick={() => setDate(addDays(today, -1))}>
           Včera
         </Button>
-        <Button variant={date === today ? 'primary' : 'secondary'} onClick={() => setDate(today)}>
-          Dnes
-        </Button>
-        <Button variant="secondary" onClick={() => setDate(addDays(today, 1))}>
+        {workday?.hideToday ? null : (
+          <Button variant={date === today ? 'primary' : 'secondary'} onClick={() => setDate(today)}>
+            Dnes
+          </Button>
+        )}
+        <Button
+          variant={date === addDays(today, 1) ? 'primary' : 'secondary'}
+          onClick={() => setDate(addDays(today, 1))}
+        >
           Zítra
         </Button>
         <Input

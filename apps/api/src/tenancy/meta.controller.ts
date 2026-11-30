@@ -1,8 +1,9 @@
 import { Controller, Get, Inject, UseGuards } from '@nestjs/common';
 import { MetaDto } from '@bakery/contracts';
-import { pickupSlots, waves } from '@bakery/db';
+import { weekday } from '@bakery/domain';
+import { pickupSlots, shifts, waves } from '@bakery/db';
 import type { Db } from '@bakery/db';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { APP_CONFIG } from '../config';
 import type { AppConfig } from '../config';
 import type { RequestContext } from '../auth/request-context';
@@ -33,6 +34,13 @@ export class MetaController {
       .where(eq(waves.tenantId, ctx.tenant.id))
       .orderBy(waves.sortOrder);
     const settings = ctx.settings;
+    const now = this.clock.business(settings.timezone);
+    const shiftRows = await this.db
+      .select({ endMinute: shifts.endMinute })
+      .from(shifts)
+      .where(and(eq(shifts.tenantId, ctx.tenant.id), eq(shifts.weekday, weekday(now.date))));
+    const bakerShiftEndMinute =
+      shiftRows.length > 0 ? Math.max(...shiftRows.map((row) => row.endMinute)) : settings.closingMinute;
 
     return {
       tenant: {
@@ -41,7 +49,7 @@ export class MetaController {
         address: settings.address,
         contactPhone: settings.contactPhone,
       },
-      now: this.clock.business(settings.timezone),
+      now: { ...now, bakerShiftEndMinute },
       demoMode: this.config.DEMO_MODE,
       settings: {
         openingMinute: settings.openingMinute,

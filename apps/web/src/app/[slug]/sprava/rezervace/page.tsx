@@ -84,8 +84,8 @@ export default function ReservationsPage() {
           {(reservations.data ?? []).map((reservation) => (
             <TR
               key={reservation.id}
-              className="cursor-pointer hover:bg-brand-50"
-              onClick={() => setSelectedId(reservation.id)}
+              aria-label={`Rezervace č. ${reservation.number}`}
+              onActivate={() => setSelectedId(reservation.id)}
             >
               <TD>{reservation.number}</TD>
               <TD>{formatDateCs(reservation.date)}</TD>

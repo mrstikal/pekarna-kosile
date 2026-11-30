@@ -1,3 +1,4 @@
+import { EmployeesModule } from './employees/employees.module';
 import { Module } from '@nestjs/common';
 import { AuthModule } from './auth/auth.module';
 import { CatalogModule } from './catalog/catalog.module';
@@ -26,6 +27,7 @@ import { TenancyModule } from './tenancy/tenancy.module';
     CatalogModule,
     OperationsModule,
     CustomersModule,
+    EmployeesModule,
     MailModule,
     InventoryModule,
     CostingModule,

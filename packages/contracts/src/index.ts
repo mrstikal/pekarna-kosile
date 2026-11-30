@@ -11,3 +11,4 @@ export * from './planning';
 export * from './costing';
 export * from './dashboard';
 export * from './emails';
+export * from './employees';

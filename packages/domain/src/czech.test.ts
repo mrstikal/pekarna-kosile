@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatPhone, formatQuantity, normalizePhone, normalizeSearch, pluralCs } from './czech';
+import { formatPhone, formatQuantity, lastPiecesCs, normalizePhone, normalizeSearch, pluralCs } from './czech';
 
 describe('pluralCs', () => {
   it('selects the Czech plural form', () => {
@@ -42,5 +42,14 @@ describe('formatPhone', () => {
 describe('normalizeSearch', () => {
   it('strips diacritics and collapses whitespace', () => {
     expect(normalizeSearch('  Kučerová  Jana ')).toBe('kucerova jana');
+  });
+});
+
+describe('lastPiecesCs', () => {
+  it('uses the correct Czech forms', () => {
+    expect(lastPiecesCs(1)).toBe('Poslední kus');
+    expect(lastPiecesCs(2)).toBe('Poslední 2 kusy');
+    expect(lastPiecesCs(4)).toBe('Poslední 4 kusy');
+    expect(lastPiecesCs(5)).toBe('Posledních 5 kusů');
   });
 });

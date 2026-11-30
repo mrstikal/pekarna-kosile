@@ -25,7 +25,7 @@ export interface PlanItem {
 }
 
 export interface PlanWarning {
-  code: 'WALKIN_CAPPED' | 'OVER_CAPACITY' | 'MIXER_LATE' | 'OVEN_LATE';
+  code: 'WALKIN_CAPPED' | 'OVER_CAPACITY' | 'OVEN_LATE';
   message: string;
   productId?: string;
   waveId?: string;

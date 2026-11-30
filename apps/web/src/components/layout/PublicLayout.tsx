@@ -65,12 +65,20 @@ export function PublicLayout({ children }: { children: ReactNode }) {
                 </Button>
               </>
             ) : (
-              <Link
-                href={`/${slug}/prihlaseni`}
-                className="flex min-h-11 items-center rounded-md px-3 text-base text-brand-700 hover:bg-brand-50"
-              >
-                Přihlásit
-              </Link>
+              <>
+                <Link
+                  href={`/${slug}/prihlaseni`}
+                  className="flex min-h-11 items-center rounded-md px-3 text-base text-brand-700 hover:bg-brand-50"
+                >
+                  Přihlásit
+                </Link>
+                <Link
+                  href={`/${slug}/registrace`}
+                  className="flex min-h-11 items-center rounded-md border border-brand-500 px-3 text-base font-medium text-brand-700 hover:bg-brand-50"
+                >
+                  Registrace
+                </Link>
+              </>
             )}
           </nav>
         </div>

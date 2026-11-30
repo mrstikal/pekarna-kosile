@@ -18,3 +18,4 @@ export * from './rules';
 export * from './purchasing';
 export * from './costing';
 export * from './kosile.fixture';
+export * from './workday';

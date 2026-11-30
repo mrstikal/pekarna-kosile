@@ -89,4 +89,86 @@ describe('buildTimeline', () => {
     expect(mix.key).toBe('MIX:RANNI:T_BILE:1');
     expect(mix.title).toContain('Těsto bílé (rohlíkové)');
   });
+
+  it('names the oven in the bake detail', () => {
+    const bake = tasks.find((task) => task.key === 'BAKE:RANNI:OVEN_ROT:1')!;
+    expect(bake.detail.startsWith('Rotační pec: ')).toBe(true);
+  });
+});
+
+function planFor(quantities: Record<string, Record<string, number>>): DayPlan {
+  const planItems: PlanItem[] = [];
+  const loadsByWave: DayPlan['loadsByWave'] = {};
+  for (const [waveId, perProduct] of Object.entries(quantities)) {
+    for (const [productId, planned] of Object.entries(perProduct)) {
+      planItems.push({ productId, waveId, reserved: 0, walkin: planned, safety: 0, fillup: 0, planned, frozen: false });
+    }
+    loadsByWave[waveId] = packWave(kosileContext, perProduct);
+  }
+  return { date: '2026-12-01', items: planItems, loadsByWave, ovenUsage: [], labor: { usedMinutes: 0, availableMinutes: 969 }, warnings: [] };
+}
+
+describe('buildTimeline scheduling rules (B6.7)', () => {
+  it('runs a mixer continuously across waves without overlapping batches', () => {
+    const { tasks } = buildTimeline(kosileContext, kosileBook, {}, planFor({ RANNI: { ROHLIK: 350 }, DOPOLEDNI: { ROHLIK: 300 } }), []);
+    const spiral = tasks
+      .filter((task) => task.kind === 'MIX' && task.resourceId === 'MIX_SPIRAL')
+      .sort((a, b) => a.startMinute - b.startMinute);
+    expect(spiral.map((task) => task.key)).toEqual(['MIX:RANNI:T_BILE:1', 'MIX:DOPOLEDNI:T_BILE:1']);
+    expect(spiral[0].startMinute).toBe(210);
+    expect(spiral[1].startMinute).toBe(255);
+    for (let i = 1; i < spiral.length; i += 1) {
+      expect(spiral[i].startMinute).toBeGreaterThanOrEqual(spiral[i - 1].endMinute);
+    }
+  });
+
+  it('mixes the doughs in the order the ovens need them and lets a load wait for its dough', () => {
+    const { tasks } = buildTimeline(
+      kosileContext,
+      kosileBook,
+      {},
+      planFor({ RANNI: { CHLEB_KONZUMNI: 80, ROHLIK: 1400 } }),
+      [],
+    );
+    const mixes = tasks.filter((task) => task.kind === 'MIX' && task.resourceId === 'MIX_SPIRAL');
+    const konzumni = mixes.filter((task) => task.key.startsWith('MIX:RANNI:T_KONZUMNI:'));
+    const bile = mixes.filter((task) => task.key.startsWith('MIX:RANNI:T_BILE:'));
+    expect(konzumni).toHaveLength(3);
+    expect(bile).toHaveLength(2);
+    const bileReady = Math.max(...bile.map((task) => task.endMinute));
+    expect(Math.min(...bile.map((task) => task.startMinute))).toBe(Math.max(...konzumni.map((task) => task.endMinute)));
+    const firstRotary = tasks.find((task) => task.key === 'BAKE:RANNI:OVEN_ROT:1')!;
+    expect(firstRotary.startMinute).toBe(bileReady);
+    const firstDeck = tasks.find((task) => task.key === 'BAKE:RANNI:OVEN_DECK:1')!;
+    expect(firstDeck.startMinute).toBe(Math.max(...konzumni.map((task) => task.endMinute)));
+  });
+
+  it('reports at most one understandable warning per wave and oven', () => {
+    const { warnings } = buildTimeline(
+      kosileContext,
+      kosileBook,
+      {},
+      planFor({ RANNI: { CHLEB_KONZUMNI: 80, ROHLIK: 1400 } }),
+      [],
+    );
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0].code).toBe('OVEN_LATE');
+    expect(warnings[0].message).toContain('Rotační pec: vlna Ranní bude upečená až v');
+    expect(warnings[0].message).toContain('má být hotová v 6:45');
+    expect(warnings[0].message).toContain('čeká na zadělání těsta');
+  });
+
+  it('has no warnings for a plan that fits', () => {
+    const { warnings } = buildTimeline(kosileContext, kosileBook, {}, planFor({ RANNI: { ROHLIK: 350, HOUSKA: 120, CHLEB_KONZUMNI: 60 } }), []);
+    expect(warnings).toEqual([]);
+  });
+
+  it('numbers loads per bake program while keys stay per oven', () => {
+    const { tasks } = buildTimeline(kosileContext, kosileBook, {}, planFor({ RANNI: { CHLEB_KONZUMNI: 70, BAGETA_SVETLA: 20 } }), []);
+    const deck = tasks.filter((task) => task.kind === 'BAKE' && task.resourceId === 'OVEN_DECK').sort((a, b) => a.key.localeCompare(b.key));
+    expect(deck.map((task) => [task.key, task.title])).toEqual([
+      ['BAKE:RANNI:OVEN_DECK:1', 'Chléb – sázka 1'],
+      ['BAKE:RANNI:OVEN_DECK:2', 'Bagety – sázka 1'],
+    ]);
+  });
 });

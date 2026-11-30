@@ -59,6 +59,24 @@ test.describe('authentication and public catalog', () => {
     await expect(page.getByRole('button', { name: 'Odhlásit' })).toBeVisible();
   });
 
+  test('offers registration from the header and returns to the basket after registering', async ({ page }) => {
+    await page.goto('/kosile');
+    await page.getByRole('link', { name: 'Registrace', exact: true }).click();
+    await expect(page).toHaveURL(/\/kosile\/registrace$/);
+    await expect(page.getByRole('heading', { name: 'Registrace' })).toBeVisible();
+
+    await page.goto(`/kosile/prihlaseni?next=${encodeURIComponent('/kosile/kosik')}`);
+    await page.getByRole('link', { name: 'Zaregistrujte se' }).click();
+    await expect(page).toHaveURL(/\/kosile\/registrace\?next=%2Fkosile%2Fkosik$/);
+    await page.getByLabel('Jméno a příjmení').fill('Petra Košíková');
+    await page.getByLabel('E-mail').fill('petra.kosikova@example.com');
+    await page.getByLabel('Telefon').fill('777 123 002');
+    await page.getByLabel('Heslo').fill('Test1234!');
+    await page.getByLabel('Souhlasím se zpracováním osobních údajů').check();
+    await page.getByRole('button', { name: 'Zaregistrovat se' }).click();
+    await expect(page).toHaveURL(/\/kosile\/kosik$/);
+  });
+
   test('shows the pending-link message for an existing customer phone', async ({ page }) => {
     await page.goto('/kosile/registrace');
     await page.getByLabel('Jméno a příjmení').fill('Jana Čekající');

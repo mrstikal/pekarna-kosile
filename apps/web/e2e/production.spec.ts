@@ -9,11 +9,11 @@ test.describe('production plan and day closure', () => {
     await expect(page.getByText('Bílé pečivo – sázka 1').first()).toBeVisible();
     await expect(page.getByText('4:15').first()).toBeVisible();
 
-    const checkbox = page.getByRole('checkbox', { name: /4:15 Bílé pečivo – sázka 1/ }).first();
+    const checkbox = page.getByRole('checkbox', { name: /\d+:\d{2} Bílé pečivo – sázka 1/ }).first();
     await checkbox.check();
     await page.reload();
     await expect(
-      page.getByRole('checkbox', { name: /4:15 Bílé pečivo – sázka 1/ }).first(),
+      page.getByRole('checkbox', { name: /\d+:\d{2} Bílé pečivo – sázka 1/ }).first(),
     ).toBeChecked();
   });
 

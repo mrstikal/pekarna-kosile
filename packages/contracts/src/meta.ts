@@ -29,6 +29,8 @@ export interface MetaDto {
   now: {
     date: string;
     minute: number;
+    /** End of today's last baker shift (minutes); the closing time when no shift is planned today. */
+    bakerShiftEndMinute: number;
   };
   demoMode: boolean;
   settings: MetaSettingsDto;

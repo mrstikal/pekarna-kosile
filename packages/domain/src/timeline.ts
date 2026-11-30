@@ -1,7 +1,8 @@
 import { formatQuantity } from './czech';
 import type { DayPlan, PlanItem, PlanWarning } from './planning';
 import { doughGramsPerPiece, RecipeBook } from './recipes';
-import type { PlanContext, ProductPlanDef } from './types';
+import { formatMinute } from './time';
+import type { PlanContext, ProductPlanDef, ResourceDef, WaveDef } from './types';
 
 export interface TimelineTask {
   key: string;
@@ -14,10 +15,113 @@ export interface TimelineTask {
   detail: string;
 }
 
+interface OvenSlot {
+  resource: ResourceDef;
+  programName: string;
+  cycleMinutes: number;
+  entries: { productId: string; pieces: number }[];
+  resourceIndex: number;
+  programIndex: number;
+  naiveStart: number;
+}
+
+interface DoughNeed {
+  intermediateId: string;
+  code: string;
+  name: string;
+  mixerResourceId: string;
+  grams: number;
+  needBy: number;
+  order: number;
+}
+
 function productById(ctx: PlanContext, productId: string): ProductPlanDef | undefined {
   return ctx.products.find((product) => product.id === productId);
 }
 
+/** Oven and fryer loads of one wave in packing order, with the start they would have without waiting for dough. */
+function ovenSequence(ctx: PlanContext, plan: DayPlan, wave: WaveDef): OvenSlot[] {
+  const loads = plan.loadsByWave[wave.id] ?? [];
+  const resources = ctx.resources
+    .filter((resource) => resource.kind === 'OVEN' || resource.kind === 'FRYER')
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+  const slots: OvenSlot[] = [];
+  for (const resource of resources) {
+    const programs = ctx.programs
+      .filter((program) => program.resourceId === resource.id)
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+    let naive = wave.ovenStartMinute;
+    let resourceIndex = 0;
+    for (const program of programs) {
+      let programIndex = 0;
+      const programLoads = loads.filter((load) => load.programId === program.id).sort((a, b) => a.index - b.index);
+      for (const load of programLoads) {
+        resourceIndex += 1;
+        programIndex += 1;
+        slots.push({
+          resource,
+          programName: program.name,
+          cycleMinutes: program.cycleMinutes,
+          entries: load.entries.map((entry) => ({ productId: entry.productId, pieces: entry.pieces })),
+          resourceIndex,
+          programIndex,
+          naiveStart: naive,
+        });
+        naive += program.cycleMinutes;
+      }
+    }
+  }
+  return slots;
+}
+
+/** Doughs mixed for a wave (prep-day-before products are mixed the previous afternoon), ordered by when the ovens need them. */
+function doughNeeds(ctx: PlanContext, book: RecipeBook, plan: DayPlan, wave: WaveDef, slots: OvenSlot[]): DoughNeed[] {
+  const needs = new Map<string, DoughNeed>();
+  for (const item of plan.items) {
+    if (item.waveId !== wave.id || item.planned <= 0) {
+      continue;
+    }
+    const product = productById(ctx, item.productId);
+    if (!product || product.prepDayBefore) {
+      continue;
+    }
+    const firstUse = slots
+      .filter((slot) => slot.entries.some((entry) => entry.productId === product.id))
+      .reduce((min, slot) => Math.min(min, slot.naiveStart), Number.POSITIVE_INFINITY);
+    for (const dough of doughGramsPerPiece(book, product.id)) {
+      const existing = needs.get(dough.intermediateId);
+      if (existing) {
+        existing.grams += item.planned * dough.grams;
+        existing.needBy = Math.min(existing.needBy, firstUse);
+        existing.order = Math.min(existing.order, product.sortOrder);
+      } else {
+        const intermediate = book.intermediates[dough.intermediateId];
+        needs.set(dough.intermediateId, {
+          intermediateId: dough.intermediateId,
+          code: intermediate?.code ?? dough.intermediateId,
+          name: intermediate?.name ?? dough.intermediateId,
+          mixerResourceId: dough.mixerResourceId,
+          grams: item.planned * dough.grams,
+          needBy: firstUse,
+          order: product.sortOrder,
+        });
+      }
+    }
+  }
+  return [...needs.values()].sort((a, b) =>
+    a.needBy !== b.needBy
+      ? a.needBy - b.needBy
+      : a.order !== b.order
+        ? a.order - b.order
+        : a.code.localeCompare(b.code),
+  );
+}
+
+/**
+ * B6.7. Mixers work continuously through the day: a wave's doughs start at the earliest when the mixer is free and
+ * not before `wave.startMinute`, in the order the ovens need them. An oven load starts when the oven is free and
+ * the doughs of its products are mixed. At most one warning per wave and oven.
+ */
 export function buildTimeline(
   ctx: PlanContext,
   book: RecipeBook,
@@ -27,93 +131,14 @@ export function buildTimeline(
 ): { tasks: TimelineTask[]; warnings: PlanWarning[] } {
   const tasks: TimelineTask[] = [];
   const warnings: PlanWarning[] = [];
+  const mixerFree = new Map<string, number>();
+  const waves = [...ctx.waves].sort((a, b) => a.sortOrder - b.sortOrder);
 
-  for (const wave of ctx.waves) {
-    const loads = plan.loadsByWave[wave.id] ?? [];
-    if (loads.length === 0) {
-      continue;
-    }
+  for (const wave of waves) {
+    const slots = ovenSequence(ctx, plan, wave);
+    const doughReady = new Map<string, number>();
 
-    const resources = ctx.resources.filter((resource) => resource.kind === 'OVEN' || resource.kind === 'FRYER');
-    for (const resource of resources) {
-      const programs = ctx.programs
-        .filter((program) => program.resourceId === resource.id)
-        .sort((a, b) => a.sortOrder - b.sortOrder);
-      const scheduled: { programName: string; cycleMinutes: number; entries: { productId: string; pieces: number }[] }[] = [];
-      for (const program of programs) {
-        for (const load of loads.filter((item) => item.programId === program.id)) {
-          scheduled.push({
-            programName: program.name,
-            cycleMinutes: program.cycleMinutes,
-            entries: load.entries.map((entry) => ({ productId: entry.productId, pieces: entry.pieces })),
-          });
-        }
-      }
-
-      let current = wave.ovenStartMinute;
-      for (let index = 0; index < scheduled.length; index += 1) {
-        const item = scheduled[index];
-        const start = current;
-        const end = start + item.cycleMinutes;
-        tasks.push({
-          key: `BAKE:${wave.code}:${resource.code}:${index + 1}`,
-          kind: 'BAKE',
-          resourceId: resource.id,
-          waveId: wave.id,
-          startMinute: start,
-          endMinute: end,
-          title: `${item.programName} – sázka ${index + 1}`,
-          detail: item.entries
-            .map((entry) => `${productById(ctx, entry.productId)?.name ?? entry.productId} ${entry.pieces} ks`)
-            .join(', '),
-        });
-        if (end > wave.readyMinute) {
-          warnings.push({
-            code: 'OVEN_LATE',
-            message: `Pečení ${item.programName} ve vlně ${wave.name} končí pozdě.`,
-            waveId: wave.id,
-          });
-        }
-        current = end;
-      }
-    }
-
-    const doughEntries = new Map<
-      string,
-      { intermediateId: string; code: string; name: string; mixerResourceId: string; grams: number; order: number }
-    >();
-    for (const item of plan.items) {
-      if (item.waveId !== wave.id || item.planned <= 0) {
-        continue;
-      }
-      const product = productById(ctx, item.productId);
-      if (!product || product.prepDayBefore) {
-        continue;
-      }
-      for (const dough of doughGramsPerPiece(book, product.id)) {
-        const existing = doughEntries.get(dough.intermediateId);
-        if (existing) {
-          existing.grams += item.planned * dough.grams;
-          existing.order = Math.min(existing.order, product.sortOrder);
-        } else {
-          const intermediate = book.intermediates[dough.intermediateId];
-          doughEntries.set(dough.intermediateId, {
-            intermediateId: dough.intermediateId,
-            code: intermediate?.code ?? dough.intermediateId,
-            name: intermediate?.name ?? dough.intermediateId,
-            mixerResourceId: dough.mixerResourceId,
-            grams: item.planned * dough.grams,
-            order: product.sortOrder,
-          });
-        }
-      }
-    }
-
-    const mixerNow = new Map<string, number>();
-    const doughList = [...doughEntries.values()].sort((a, b) =>
-      a.order !== b.order ? a.order - b.order : a.intermediateId.localeCompare(b.intermediateId),
-    );
-    for (const dough of doughList) {
+    for (const dough of doughNeeds(ctx, book, plan, wave, slots)) {
       const mixer = ctx.resources.find((resource) => resource.id === dough.mixerResourceId);
       if (!mixer || mixer.capacityUnits <= 0) {
         continue;
@@ -122,9 +147,8 @@ export function buildTimeline(
       const batches = Math.max(1, Math.ceil(grams / mixer.capacityUnits));
       const base = Math.floor(grams / batches);
       const first = base + (grams - base * batches);
-      let current = mixerNow.get(mixer.id) ?? wave.startMinute;
+      let current = Math.max(mixerFree.get(mixer.id) ?? wave.startMinute, wave.startMinute);
       for (let n = 1; n <= batches; n += 1) {
-        const batchGrams = n === 1 ? first : base;
         const start = current;
         const end = start + mixer.cycleMinutes;
         tasks.push({
@@ -134,19 +158,61 @@ export function buildTimeline(
           waveId: wave.id,
           startMinute: start,
           endMinute: end,
-          title: `${intermediateNames[dough.intermediateId] ?? dough.name} – dávka ${n}/${batches} (${formatQuantity(batchGrams, 'g')})`,
-          detail: '',
+          title: `${intermediateNames[dough.intermediateId] ?? dough.name} – dávka ${n}/${batches} (${formatQuantity(n === 1 ? first : base, 'g')})`,
+          detail: mixer.name,
         });
-        if (end > wave.ovenStartMinute + 30) {
-          warnings.push({
-            code: 'MIXER_LATE',
-            message: `Hnětení ve vlně ${wave.name} končí pozdě.`,
-            waveId: wave.id,
-          });
-        }
         current = end;
       }
-      mixerNow.set(mixer.id, current);
+      mixerFree.set(mixer.id, current);
+      doughReady.set(dough.intermediateId, current);
+    }
+
+    const ovenFree = new Map<string, number>();
+    const lastEnd = new Map<string, { end: number; waited: boolean }>();
+    for (const slot of slots) {
+      let doughAt = Number.NEGATIVE_INFINITY;
+      for (const entry of slot.entries) {
+        const product = productById(ctx, entry.productId);
+        if (!product || product.prepDayBefore) {
+          continue;
+        }
+        for (const dough of doughGramsPerPiece(book, product.id)) {
+          doughAt = Math.max(doughAt, doughReady.get(dough.intermediateId) ?? Number.NEGATIVE_INFINITY);
+        }
+      }
+      const free = ovenFree.get(slot.resource.id) ?? wave.ovenStartMinute;
+      const start = Math.max(free, doughAt);
+      const end = start + slot.cycleMinutes;
+      tasks.push({
+        key: `BAKE:${wave.code}:${slot.resource.code}:${slot.resourceIndex}`,
+        kind: 'BAKE',
+        resourceId: slot.resource.id,
+        waveId: wave.id,
+        startMinute: start,
+        endMinute: end,
+        title: `${slot.programName} – sázka ${slot.programIndex}`,
+        detail: `${slot.resource.name}: ${slot.entries
+          .map((entry) => `${productById(ctx, entry.productId)?.name ?? entry.productId} ${entry.pieces} ks`)
+          .join(', ')}`,
+      });
+      ovenFree.set(slot.resource.id, end);
+      const previous = lastEnd.get(slot.resource.id);
+      lastEnd.set(slot.resource.id, { end, waited: (previous?.waited ?? false) || start > free });
+    }
+
+    for (const resource of ctx.resources) {
+      const last = lastEnd.get(resource.id);
+      if (!last || last.end <= wave.readyMinute) {
+        continue;
+      }
+      const cause = last.waited
+        ? 'Pec čeká na zadělání těsta. Začátek přípravy těsta pro vlnu lze posunout dřív v Provozu, nebo snižte množství pro pult.'
+        : 'Sázky se do vlny nevejdou. Snižte množství pro pult.';
+      warnings.push({
+        code: 'OVEN_LATE',
+        message: `${resource.name}: vlna ${wave.name} bude upečená až v ${formatMinute(last.end)}, má být hotová v ${formatMinute(wave.readyMinute)}. ${cause}`,
+        waveId: wave.id,
+      });
     }
 
     for (const item of plan.items) {
@@ -158,20 +224,7 @@ export function buildTimeline(
         continue;
       }
       const doughs = doughGramsPerPiece(book, product.id);
-      let shapingStart = wave.startMinute;
-      if (doughs.length > 0) {
-        const dough = doughs[0];
-        const doughCode = book.intermediates[dough.intermediateId]?.code ?? dough.intermediateId;
-        const mixTasks = tasks.filter(
-          (task) =>
-            task.kind === 'MIX' &&
-            task.waveId === wave.id &&
-            task.key.startsWith(`MIX:${wave.code}:${doughCode}:`),
-        );
-        if (mixTasks.length > 0) {
-          shapingStart = Math.max(...mixTasks.map((task) => task.endMinute));
-        }
-      }
+      const shapingStart = doughs.length > 0 ? (doughReady.get(doughs[0].intermediateId) ?? wave.startMinute) : wave.startMinute;
       const duration = Math.ceil((item.planned * product.laborSeconds) / 60);
       tasks.push({
         key: `SHAPE:${wave.code}:${product.code}`,
@@ -195,19 +248,19 @@ export function buildTimeline(
   }
   const prepList = [...prepByProduct.entries()]
     .map(([productId, planned]) => ({ productId, planned, product: productById(ctx, productId) }))
-    .filter((entry) => entry.product !== undefined)
-    .sort((a, b) => (a.product!.sortOrder - b.product!.sortOrder));
+    .filter((entry): entry is { productId: string; planned: number; product: ProductPlanDef } => entry.product !== undefined)
+    .sort((a, b) => a.product.sortOrder - b.product.sortOrder);
   let prepStart = ctx.settings.prepWindowStartMinute;
   for (const entry of prepList) {
-    const duration = Math.ceil((entry.planned * entry.product!.prepLaborSeconds) / 60);
+    const duration = Math.ceil((entry.planned * entry.product.prepLaborSeconds) / 60);
     tasks.push({
-      key: `PREP:${entry.product!.code}`,
+      key: `PREP:${entry.product.code}`,
       kind: 'PREP',
       resourceId: null,
       waveId: null,
       startMinute: prepStart,
       endMinute: prepStart + duration,
-      title: `Příprava na zítřek: ${entry.product!.name} ${entry.planned} ks`,
+      title: `Příprava na zítřek: ${entry.product.name} ${entry.planned} ks`,
       detail: '',
     });
     prepStart += duration;

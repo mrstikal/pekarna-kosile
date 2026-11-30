@@ -14,12 +14,13 @@ export const ADMIN_NAV: { href: string; label: string; roles: Role[] }[] = [
   { href: 'sprava/zakaznici', label: 'Zákazníci', roles: ['OWNER', 'STAFF'] },
   { href: 'sprava/naklady', label: 'Náklady a ceny', roles: ['OWNER'] },
   { href: 'sprava/emaily', label: 'E-maily', roles: ['OWNER', 'STAFF'] },
+  { href: 'sprava/zamestnanci', label: 'Zaměstnanci', roles: ['OWNER'] },
   { href: 'sprava/provoz', label: 'Provoz', roles: ['OWNER'] },
 ];
 
 export const ROLE_LABELS_CS: Record<Role, string> = {
   OWNER: 'Majitel',
-  STAFF: 'Prodavačka',
-  BAKER: 'Pekař',
+  STAFF: 'Prodavač(ka)',
+  BAKER: 'Pekař(ka)',
   CUSTOMER: 'Zákazník',
 };

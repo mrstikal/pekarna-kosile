@@ -14,6 +14,7 @@ import { ApiError } from '@/lib/api';
 import { useAvailability } from '@/lib/queries/availability';
 import { useMeta } from '@/lib/queries/meta';
 import { useCreateStaffReservation } from '@/lib/queries/reservations';
+import { useStaffWorkday } from '@/lib/workday';
 
 interface SuccessResult {
   number: number;
@@ -23,6 +24,7 @@ interface SuccessResult {
 export default function NewReservationPage() {
   const { slug } = useParams<{ slug: string }>();
   const meta = useMeta();
+  const workday = useStaffWorkday();
   const createReservation = useCreateStaffReservation();
   const [customer, setCustomer] = useState<CustomerDto | null>(null);
   const [date, setDate] = useState('');
@@ -45,13 +47,12 @@ export default function NewReservationPage() {
   };
 
   useEffect(() => {
-    if (!meta.data || date) {
+    if (!meta.data || !workday || date) {
       return;
     }
-    const today = meta.data.now.date;
-    setDate(today);
-    setSlotId(firstOpenSlot(today));
-  }, [meta.data, date]);
+    setDate(workday.defaultDate);
+    setSlotId(firstOpenSlot(workday.defaultDate));
+  }, [meta.data, workday, date]);
 
   const changeDate = (next: string) => {
     setDate(next);
@@ -83,8 +84,9 @@ export default function NewReservationPage() {
     setNote('');
     setResult(null);
     setMessage(null);
-    setDate(meta.data?.now.date ?? '');
-    setSlotId(firstOpenSlot(meta.data?.now.date ?? ''));
+    const start = workday?.defaultDate ?? meta.data?.now.date ?? '';
+    setDate(start);
+    setSlotId(firstOpenSlot(start));
   };
 
   const submit = () => {
@@ -186,7 +188,7 @@ export default function NewReservationPage() {
 
       <section className="space-y-2">
         <h2 className="text-xl font-semibold text-brand-700">Den a výdejní okno</h2>
-        <DayPicker date={date} onChange={changeDate} />
+        <DayPicker hideToday={workday?.hideToday ?? false} date={date} onChange={changeDate} />
         <SlotPicker date={date} slotId={slotId} onChange={setSlotId} availability={availability.data} />
       </section>
 

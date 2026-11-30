@@ -69,6 +69,28 @@ test.describe('staff reservations', () => {
     await expect(page.getByText('Bistro U Kostela')).toHaveCount(0);
   });
 
+  test('opens the reservation detail from the list by click and by keyboard', async ({ page }) => {
+    await login(page, 'prodavacka@kosile.example');
+    await page.goto('/kosile/sprava/rezervace');
+    const row = page.getByRole('row').filter({ hasText: 'Eva Svobodová' }).first();
+    await row.click();
+    const dialog = page.locator('dialog');
+    await expect(dialog.getByRole('heading', { name: /Rezervace č\. \d+/ })).toBeVisible();
+    await expect(dialog.getByText('Historie')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Zavřít' }).click();
+    await expect(dialog).toHaveCount(0);
+    await row.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('dialog').getByRole('heading', { name: /Rezervace č\. \d+/ })).toBeVisible();
+  });
+
+  test('opens the customer detail from the customer list', async ({ page }) => {
+    await login(page, 'prodavacka@kosile.example');
+    await page.goto('/kosile/sprava/zakaznici');
+    await page.getByRole('row').filter({ hasText: 'Eva Svobodová' }).first().click();
+    await expect(page.locator('dialog').getByRole('heading', { name: 'Eva Svobodová' })).toBeVisible();
+  });
+
   test('renders the print page for today', async ({ page }) => {
     await login(page, 'prodavacka@kosile.example');
     await page.goto('/kosile/sprava/vydej/tisk?date=2026-12-01');

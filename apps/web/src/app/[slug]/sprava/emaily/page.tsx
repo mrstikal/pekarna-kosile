@@ -52,8 +52,8 @@ function EmailsContent() {
               return (
                 <TR
                   key={email.id}
-                  className="cursor-pointer hover:bg-brand-50"
-                  onClick={() => setSelected(email)}
+                  aria-label={email.subject}
+                  onActivate={() => setSelected(email)}
                 >
                   <TD className="whitespace-nowrap tabular-nums">
                     {formatDateShortCs(moment.date)} {formatMinute(moment.minute)}

@@ -75,5 +75,7 @@ test.describe('owner dashboard, costing and outbox', () => {
 
     await page.goto('/kosile/sprava/emaily');
     await expect(page.getByText(/Potvrzení rezervace/).first()).toBeVisible();
+    await page.getByRole('row').filter({ hasText: 'Potvrzení rezervace' }).first().click();
+    await expect(page.locator('dialog').getByText('Platí se při výdeji.', { exact: false })).toBeVisible();
   });
 });

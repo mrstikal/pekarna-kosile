@@ -19,6 +19,7 @@ import { WalkinOverrideDialog } from '@/components/production/WalkinOverrideDial
 import { ApiError } from '@/lib/api';
 import { useMe } from '@/lib/queries/auth';
 import { useMeta } from '@/lib/queries/meta';
+import { useStaffWorkday } from '@/lib/workday';
 import {
   useCheckTask,
   useClosePlan,
@@ -37,6 +38,7 @@ export default function ProductionPage() {
   const { slug } = useParams<{ slug: string }>();
   const meta = useMeta();
   const me = useMe();
+  const workday = useStaffWorkday();
   const [date, setDate] = useState('');
   const [tab, setTab] = useState('ulohy');
   const [editing, setEditing] = useState<PlanItemViewDto | null>(null);
@@ -52,10 +54,10 @@ export default function ProductionPage() {
   const checkTask = useCheckTask(date);
 
   useEffect(() => {
-    if (meta.data && !date) {
-      setDate(meta.data.now.date);
+    if (workday && !date) {
+      setDate(workday.defaultDate);
     }
-  }, [meta.data, date]);
+  }, [workday, date]);
 
   const waves = useMemo(
     () => (meta.data?.waves ?? []).map((wave) => ({ id: wave.id, name: wave.name })),
@@ -121,9 +123,11 @@ export default function ProductionPage() {
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant={date === today ? 'primary' : 'secondary'} onClick={() => changeDate(today)}>
-          Dnes
-        </Button>
+        {workday?.hideToday ? null : (
+          <Button variant={date === today ? 'primary' : 'secondary'} onClick={() => changeDate(today)}>
+            Dnes
+          </Button>
+        )}
         <Button
           variant={date === addDays(today, 1) ? 'primary' : 'secondary'}
           onClick={() => changeDate(addDays(today, 1))}

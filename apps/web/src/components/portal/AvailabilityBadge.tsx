@@ -1,4 +1,4 @@
-import { pluralCs } from '@bakery/domain';
+import { lastPiecesCs } from '@bakery/domain';
 import { Badge } from '@/components/ui';
 import { unavailableReasonText } from '@/lib/labels';
 
@@ -14,9 +14,7 @@ export function AvailabilityBadge({
   }
   if (available >= 1) {
     return (
-      <Badge tone="warn">
-        Posledních {available} {pluralCs(available, 'kus', 'kusy', 'kusů')}
-      </Badge>
+      <Badge tone="warn">{lastPiecesCs(available)}</Badge>
     );
   }
   if (reason) {
