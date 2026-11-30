@@ -8,7 +8,7 @@ import {
   LinkRequestQuery,
 } from '@bakery/contracts';
 import { addDays, normalizePhone, normalizeSearch } from '@bakery/domain';
-import type { Db } from '@bakery/db';
+import type { Db, Tx } from '@bakery/db';
 import { customerLinkRequests, customers, reservations, tenantSettings, tenants, users } from '@bakery/db';
 import { and, asc, desc, eq, gte, ne } from 'drizzle-orm';
 import { AppError } from '../common/errors';
@@ -207,14 +207,15 @@ export class CustomersService {
     }));
   }
 
-  private async requirePendingRequest(tenantId: string, id: string) {
-    const rows = await this.db
+  private async lockedPendingRequest(tx: Tx, tenantId: string, id: string) {
+    const rows = await tx
       .select({ request: customerLinkRequests, user: users, customer: customers })
       .from(customerLinkRequests)
       .innerJoin(users, eq(users.id, customerLinkRequests.userId))
       .innerJoin(customers, eq(customers.id, customerLinkRequests.customerId))
       .where(and(eq(customerLinkRequests.tenantId, tenantId), eq(customerLinkRequests.id, id)))
-      .limit(1);
+      .limit(1)
+      .for('update', { of: [customerLinkRequests] });
     const row = rows[0];
     if (!row) {
       throw AppError.notFound('Žádost o propojení');
@@ -225,48 +226,95 @@ export class CustomersService {
     return row;
   }
 
+  private toLinkRequestDto(row: {
+    request: typeof customerLinkRequests.$inferSelect;
+    user: typeof users.$inferSelect;
+    customer: typeof customers.$inferSelect;
+  }): LinkRequestDto {
+    return {
+      id: row.request.id,
+      status: row.request.status,
+      createdAt: row.request.createdAt.toISOString(),
+      user: { id: row.user.id, email: row.user.email, displayName: row.user.displayName },
+      customer: { id: row.customer.id, name: row.customer.name, phone: row.customer.phone },
+    };
+  }
+
   async approveLinkRequest(
     tenantId: string,
     id: string,
     actorUserId: string,
     now: Date,
   ): Promise<LinkRequestDto> {
-    const row = await this.requirePendingRequest(tenantId, id);
-
-    const other = await this.db
-      .select({ id: users.id })
-      .from(users)
-      .where(
-        and(
-          eq(users.tenantId, tenantId),
-          eq(users.customerId, row.customer.id),
-          eq(users.isActive, true),
-          ne(users.id, row.user.id),
-        ),
-      )
-      .limit(1);
-    if (other.length > 0) {
-      throw AppError.conflict('CUSTOMER_ALREADY_LINKED', 'Zákazník už má propojený účet.');
-    }
-
     await this.db.transaction(async (tx) => {
-      await tx.update(users).set({ customerId: row.customer.id }).where(eq(users.id, row.user.id));
-      if (!row.customer.email) {
+      const row = await this.lockedPendingRequest(tx, tenantId, id);
+
+      const customerRows = await tx
+        .select()
+        .from(customers)
+        .where(and(eq(customers.tenantId, tenantId), eq(customers.id, row.customer.id)))
+        .limit(1)
+        .for('update');
+      const customer = customerRows[0];
+      if (!customer) {
+        throw AppError.notFound('Zákazník');
+      }
+      const userRows = await tx
+        .select()
+        .from(users)
+        .where(and(eq(users.tenantId, tenantId), eq(users.id, row.user.id)))
+        .limit(1)
+        .for('update');
+      const user = userRows[0];
+      if (!user) {
+        throw AppError.notFound('Uživatel');
+      }
+
+      const other = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(
+          and(
+            eq(users.tenantId, tenantId),
+            eq(users.customerId, customer.id),
+            eq(users.isActive, true),
+            ne(users.id, user.id),
+          ),
+        )
+        .limit(1);
+      if (other.length > 0) {
+        throw AppError.conflict('CUSTOMER_ALREADY_LINKED', 'Zákazník už má propojený účet.');
+      }
+
+      await tx.update(users).set({ customerId: customer.id }).where(eq(users.id, user.id));
+      if (!customer.email) {
         await tx
           .update(customers)
           .set({
-            email: row.user.email,
+            email: user.email,
             searchText: normalizeSearch(
-              `${row.customer.name} ${row.customer.phone.replace(/\D/g, '')} ${row.user.email}`,
+              `${customer.name} ${customer.phone.replace(/\D/g, '')} ${user.email}`,
             ),
           })
-          .where(eq(customers.id, row.customer.id));
+          .where(eq(customers.id, customer.id));
       }
       await tx
         .update(customerLinkRequests)
         .set({ status: 'APPROVED', decidedAt: now, decidedByUserId: actorUserId })
-        .where(eq(customerLinkRequests.id, id));
+        .where(and(eq(customerLinkRequests.id, id), eq(customerLinkRequests.status, 'PENDING')));
     });
+
+    const updated = await this.db
+      .select({ request: customerLinkRequests, user: users, customer: customers })
+      .from(customerLinkRequests)
+      .innerJoin(users, eq(users.id, customerLinkRequests.userId))
+      .innerJoin(customers, eq(customers.id, customerLinkRequests.customerId))
+      .where(and(eq(customerLinkRequests.tenantId, tenantId), eq(customerLinkRequests.id, id)))
+      .limit(1);
+    const result = updated[0];
+    if (!result) {
+      throw AppError.notFound('Žádost o propojení');
+    }
 
     const [tenantRow] = await this.db.select().from(tenants).where(eq(tenants.id, tenantId)).limit(1);
     const [settingsRow] = await this.db
@@ -275,48 +323,31 @@ export class CustomersService {
       .where(eq(tenantSettings.tenantId, tenantId))
       .limit(1);
     const template = linkApproved({
-      customerName: row.customer.name,
+      customerName: result.customer.name,
       bakeryName: tenantRow?.name ?? '',
       contactPhone: settingsRow?.contactPhone ?? '',
     });
     await this.mail.send({
       tenantId,
-      to: row.user.email,
+      to: result.user.email,
       subject: template.subject,
       body: template.body,
       kind: 'linkApproved',
       relatedId: id,
     });
 
-    const updated = await this.db
-      .select({ request: customerLinkRequests, user: users, customer: customers })
-      .from(customerLinkRequests)
-      .innerJoin(users, eq(users.id, customerLinkRequests.userId))
-      .innerJoin(customers, eq(customers.id, customerLinkRequests.customerId))
-      .where(eq(customerLinkRequests.id, id))
-      .limit(1);
-    const result = updated[0];
-    return {
-      id: result.request.id,
-      status: result.request.status,
-      createdAt: result.request.createdAt.toISOString(),
-      user: { id: result.user.id, email: result.user.email, displayName: result.user.displayName },
-      customer: { id: result.customer.id, name: result.customer.name, phone: result.customer.phone },
-    };
+    return this.toLinkRequestDto(result);
   }
 
   async rejectLinkRequest(tenantId: string, id: string, actorUserId: string, now: Date): Promise<LinkRequestDto> {
-    const row = await this.requirePendingRequest(tenantId, id);
-    await this.db
-      .update(customerLinkRequests)
-      .set({ status: 'REJECTED', decidedAt: now, decidedByUserId: actorUserId })
-      .where(eq(customerLinkRequests.id, id));
-    return {
-      id: row.request.id,
-      status: 'REJECTED',
-      createdAt: row.request.createdAt.toISOString(),
-      user: { id: row.user.id, email: row.user.email, displayName: row.user.displayName },
-      customer: { id: row.customer.id, name: row.customer.name, phone: row.customer.phone },
-    };
+    const row = await this.db.transaction(async (tx) => {
+      const locked = await this.lockedPendingRequest(tx, tenantId, id);
+      await tx
+        .update(customerLinkRequests)
+        .set({ status: 'REJECTED', decidedAt: now, decidedByUserId: actorUserId })
+        .where(and(eq(customerLinkRequests.id, id), eq(customerLinkRequests.status, 'PENDING')));
+      return locked;
+    });
+    return { ...this.toLinkRequestDto(row), status: 'REJECTED' };
   }
 }

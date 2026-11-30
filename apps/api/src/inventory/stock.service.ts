@@ -42,12 +42,18 @@ export class StockService {
     };
   }
 
-  private async findIngredient(db: Db | Tx, tenantId: string, id: string): Promise<IngredientRow> {
-    const rows = await db
+  private async findIngredient(
+    db: Db | Tx,
+    tenantId: string,
+    id: string,
+    forUpdate = false,
+  ): Promise<IngredientRow> {
+    const query = db
       .select()
       .from(ingredients)
       .where(and(eq(ingredients.tenantId, tenantId), eq(ingredients.id, id)))
       .limit(1);
+    const rows = forUpdate ? await query.for('update') : await query;
     if (!rows[0]) {
       throw AppError.notFound('Surovina');
     }
@@ -105,7 +111,7 @@ export class StockService {
 
   async adjustment(tenantId: string, input: AdjustmentInput, userId: string | null): Promise<StockLevelDto> {
     return this.db.transaction(async (tx) => {
-      const ingredient = await this.findIngredient(tx, tenantId, input.ingredientId);
+      const ingredient = await this.findIngredient(tx, tenantId, input.ingredientId, true);
       const stock = (await this.stockByIngredient(tx, tenantId)).get(ingredient.id) ?? 0;
       const delta = input.countedQty - stock;
       await tx.insert(stockMovements).values({

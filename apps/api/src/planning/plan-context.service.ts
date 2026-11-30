@@ -23,7 +23,7 @@ import {
   waves,
 } from '@bakery/db';
 import type { Db, Tx } from '@bakery/db';
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { SettingsRow } from '../auth/request-context';
 import { RecipeBookService } from '../catalog/recipe-book.service';
 import { AppError } from '../common/errors';
@@ -50,10 +50,7 @@ export class PlanContextService {
   async load(tenantId: string, tx?: Tx): Promise<PlanContextBundle> {
     const db = tx ?? this.db;
     const settingsRows = await db.select().from(tenantSettings).where(eq(tenantSettings.tenantId, tenantId)).limit(1);
-    const productRows = await db
-      .select()
-      .from(products)
-      .where(and(eq(products.tenantId, tenantId), eq(products.isActive, true)));
+    const productRows = await db.select().from(products).where(eq(products.tenantId, tenantId));
     const waveRows = await db.select().from(waves).where(eq(waves.tenantId, tenantId));
     const programRows = await db.select().from(bakePrograms).where(eq(bakePrograms.tenantId, tenantId));
     const resourceRows = await db.select().from(resources).where(eq(resources.tenantId, tenantId));
@@ -85,10 +82,10 @@ export class PlanContextService {
       .sort((a, b) => a.sortOrder - b.sortOrder);
 
     const waveSort = new Map(waveDefs.map((wave) => [wave.id, wave.sortOrder]));
-    const activeIds = new Set(productRows.map((row) => row.id));
+    const productIds = new Set(productRows.map((row) => row.id));
     const productWaveIds = new Map<string, string[]>();
     for (const link of waveLinks) {
-      if (!activeIds.has(link.productId)) {
+      if (!productIds.has(link.productId)) {
         continue;
       }
       const list = productWaveIds.get(link.productId) ?? [];

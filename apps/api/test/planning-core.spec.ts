@@ -162,6 +162,48 @@ describe('planning core', () => {
     }
   });
 
+  it('keeps a deactivated product with frozen plan items in the planning context', async () => {
+    clock.setOverride(at0930);
+    const { tenantId } = await createSeededTenant(db);
+    await cycles.closeCycle(tenantId, '2026-12-01', null);
+
+    const productRows = await db
+      .select()
+      .from(products)
+      .where(and(eq(products.tenantId, tenantId), eq(products.code, 'ROHLIK')));
+    const rohlik = productRows[0];
+    const stored = await db
+      .select()
+      .from(planItems)
+      .where(
+        and(
+          eq(planItems.tenantId, tenantId),
+          eq(planItems.date, '2026-12-01'),
+          eq(planItems.productId, rohlik.id),
+        ),
+      );
+    expect(stored.length).toBeGreaterThan(0);
+
+    await db.update(products).set({ isActive: false }).where(eq(products.id, rohlik.id));
+
+    const { ctx, productsById } = await planContext.load(tenantId);
+    expect(productsById.get(rohlik.id)?.isActive).toBe(false);
+    const demandLines = (await demand.dayDemand(tenantId, '2026-12-01', ctx)).lines.filter(
+      (line) => line.productId === rohlik.id,
+    );
+    expect(demandLines.length).toBeGreaterThan(0);
+    expect(demandLines.every((line) => line.frozen)).toBe(true);
+
+    const plan = await preview.preview(tenantId, '2026-12-01');
+    const item = plan.items.find((candidate) => candidate.productId === rohlik.id);
+    expect(item).toBeDefined();
+    expect(item!.planned).toBeGreaterThan(0);
+    const load = Object.values(plan.loadsByWave)
+      .flat()
+      .find((candidate) => candidate.entries.some((entry) => entry.productId === rohlik.id));
+    expect(load).toBeDefined();
+  });
+
   it('previews an open day within capacity and reports next-day prep items', async () => {
     clock.setOverride(at0930);
     const { tenantId } = await createSeededTenant(db);

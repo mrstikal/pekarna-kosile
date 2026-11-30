@@ -26,6 +26,7 @@ import { AppError } from '../common/errors';
 import { DB } from '../db/db.tokens';
 import { MailService } from '../mail/mail.service';
 import { orderToSupplier as orderTemplate } from '../mail/templates';
+import { lockIngredients } from './stock-locks';
 
 type OrderRow = typeof purchaseOrders.$inferSelect;
 
@@ -402,7 +403,8 @@ export class PurchaseOrdersService {
         .select()
         .from(purchaseOrders)
         .where(and(eq(purchaseOrders.tenantId, tenantId), eq(purchaseOrders.id, id)))
-        .limit(1);
+        .limit(1)
+        .for('update');
       const order = orderRows[0];
       if (!order) {
         throw AppError.notFound('Objednávka');
@@ -454,7 +456,8 @@ export class PurchaseOrdersService {
         .select()
         .from(purchaseOrders)
         .where(and(eq(purchaseOrders.tenantId, tenantId), eq(purchaseOrders.id, id)))
-        .limit(1);
+        .limit(1)
+        .for('update');
       const order = orderRows[0];
       if (!order) {
         throw AppError.notFound('Objednávka');
@@ -516,7 +519,8 @@ export class PurchaseOrdersService {
         .select()
         .from(purchaseOrders)
         .where(and(eq(purchaseOrders.tenantId, tenantId), eq(purchaseOrders.id, id)))
-        .limit(1);
+        .limit(1)
+        .for('update');
       const order = orderRows[0];
       if (!order) {
         throw AppError.notFound('Objednávka');
@@ -528,6 +532,11 @@ export class PurchaseOrdersService {
         .select()
         .from(purchaseOrderLines)
         .where(and(eq(purchaseOrderLines.tenantId, tenantId), eq(purchaseOrderLines.purchaseOrderId, id)));
+      await lockIngredients(
+        tx,
+        tenantId,
+        lineRows.map((line) => line.ingredientId),
+      );
       const provided = new Map((input.lines ?? []).map((line) => [line.lineId, line.receivedQty]));
       const now = this.clock.now();
       for (const line of lineRows) {

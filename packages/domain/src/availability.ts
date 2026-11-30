@@ -1,5 +1,6 @@
 import { laborMinutesAvailable } from './capacity';
 import { isProducedOn } from './capacity';
+import { cycleDeliveryDateFor } from './cycles';
 import type { DemandLine, PlanItem } from './planning';
 import { laborUsedMinutes, planFits } from './planning';
 import { addDays, BusinessMoment, LocalDate } from './time';
@@ -17,6 +18,7 @@ export interface AvailabilityInput {
   day: DayDemand;
   next: DayDemand;
   closedItems: Record<string, Record<string, { planned: number; walkin: number }>>;
+  closedCycles: Set<string>;
   currentReserved: Record<string, Record<string, number>>;
   walkinReleased: boolean;
 }
@@ -159,13 +161,14 @@ function largestAdditional(
   return low;
 }
 
-function closedFree(input: AvailabilityInput, productId: string, waveId: string): number | null {
-  const closed = input.closedItems[productId]?.[waveId];
-  if (!closed) {
+function closedFree(input: AvailabilityInput, product: ProductPlanDef, waveId: string): number | null {
+  const closed = input.closedItems[product.id]?.[waveId];
+  const cycleClosed = input.closedCycles.has(cycleDeliveryDateFor(input.date, product.prepDayBefore));
+  if (!closed && !cycleClosed) {
     return null;
   }
-  const reserved = input.currentReserved[productId]?.[waveId] ?? 0;
-  return Math.max(0, closed.planned - reserved - (input.walkinReleased ? 0 : closed.walkin));
+  const reserved = input.currentReserved[product.id]?.[waveId] ?? 0;
+  return Math.max(0, (closed?.planned ?? 0) - reserved - (input.walkinReleased ? 0 : (closed?.walkin ?? 0)));
 }
 
 export function availabilityForDay(input: AvailabilityInput): {
@@ -185,7 +188,7 @@ export function availabilityForDay(input: AvailabilityInput): {
         free[product.id][waveId] = 0;
         continue;
       }
-      const closed = closedFree(input, product.id, waveId);
+      const closed = closedFree(input, product, waveId);
       if (closed !== null) {
         free[product.id][waveId] = closed;
       } else {
@@ -231,7 +234,7 @@ export function assignLines(
     let maxAvailable = 0;
 
     for (const wave of waves) {
-      const closed = closedFree(input, product.id, wave.id);
+      const closed = closedFree(input, product, wave.id);
       if (closed !== null) {
         const acceptedHere = extras.get(key(product.id, wave.id)) ?? 0;
         const remaining = closed - acceptedHere;

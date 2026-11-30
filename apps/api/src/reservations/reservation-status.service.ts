@@ -49,8 +49,17 @@ export class ReservationStatusService {
           ...(target === 'PICKED_UP' ? { pickedUpAt: now } : {}),
           ...(target === 'CANCELLED' ? { cancelledAt: now } : {}),
         })
-        .where(and(eq(reservations.tenantId, tenantId), eq(reservations.id, id)))
+        .where(
+          and(
+            eq(reservations.tenantId, tenantId),
+            eq(reservations.id, id),
+            eq(reservations.status, from),
+          ),
+        )
         .returning();
+      if (!updated) {
+        throw AppError.conflict('INVALID_TRANSITION', 'Tuto změnu stavu nelze provést.');
+      }
       await tx.insert(reservationEvents).values({
         tenantId,
         reservationId: id,
@@ -142,8 +151,17 @@ export class ReservationStatusService {
       const [updated] = await tx
         .update(reservations)
         .set({ status: 'CANCELLED', cancelledAt: now, updatedAt: now })
-        .where(and(eq(reservations.tenantId, tenantId), eq(reservations.id, id)))
+        .where(
+          and(
+            eq(reservations.tenantId, tenantId),
+            eq(reservations.id, id),
+            eq(reservations.status, 'CONFIRMED'),
+          ),
+        )
         .returning();
+      if (!updated) {
+        throw AppError.conflict('INVALID_TRANSITION', 'Tuto změnu stavu nelze provést.');
+      }
       await tx.insert(reservationEvents).values({
         tenantId,
         reservationId: id,
@@ -214,8 +232,27 @@ export class ReservationStatusService {
     }
 
     const timestamp = this.clock.now();
-    await this.db.transaction(async (tx) => {
-      await tx
+    return this.db.transaction(async (tx) => {
+      const locked = await tx
+        .select({ id: reservations.id, status: reservations.status })
+        .from(reservations)
+        .where(
+          and(
+            eq(reservations.tenantId, tenantId),
+            inArray(reservations.status, ['CONFIRMED', 'READY']),
+            inArray(
+              reservations.id,
+              due.map((reservation) => reservation.id),
+            ),
+          ),
+        )
+        .orderBy(reservations.id)
+        .for('update');
+      if (locked.length === 0) {
+        return 0;
+      }
+      const lockedById = new Map(locked.map((reservation) => [reservation.id, reservation]));
+      const marked = await tx
         .update(reservations)
         .set({ status: 'NO_SHOW', updatedAt: timestamp })
         .where(
@@ -223,20 +260,21 @@ export class ReservationStatusService {
             eq(reservations.tenantId, tenantId),
             inArray(
               reservations.id,
-              due.map((reservation) => reservation.id),
+              locked.map((reservation) => reservation.id),
             ),
           ),
-        );
+        )
+        .returning({ id: reservations.id });
       await tx.insert(reservationEvents).values(
-        due.map((reservation) => ({
+        marked.map((reservation) => ({
           tenantId,
           reservationId: reservation.id,
           userId: null,
           type: 'NO_SHOW',
-          payload: { from: reservation.status, to: 'NO_SHOW' },
+          payload: { from: lockedById.get(reservation.id)?.status ?? 'CONFIRMED', to: 'NO_SHOW' },
         })),
       );
+      return marked.length;
     });
-    return due.length;
   }
 }

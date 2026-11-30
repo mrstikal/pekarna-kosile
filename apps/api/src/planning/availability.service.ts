@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { AvailabilityInput } from '@bakery/domain';
 import { addDays, availabilityForDay } from '@bakery/domain';
-import { planItems, productionDays } from '@bakery/db';
+import { orderCycles, planItems, productionDays } from '@bakery/db';
 import type { Db, Tx } from '@bakery/db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { DB } from '../db/db.tokens';
 import { CyclesService } from './cycles.service';
 import { DemandService } from './demand.service';
@@ -42,6 +42,15 @@ export class AvailabilityService {
       .from(productionDays)
       .where(and(eq(productionDays.tenantId, tenantId), eq(productionDays.date, date)))
       .limit(1);
+    const cycleRows = await db
+      .select({ deliveryDate: orderCycles.deliveryDate })
+      .from(orderCycles)
+      .where(
+        and(
+          eq(orderCycles.tenantId, tenantId),
+          inArray(orderCycles.deliveryDate, [date, addDays(date, -1)]),
+        ),
+      );
     const currentReserved = await this.demand.currentReserved(tenantId, date, tx);
 
     const closedItems: Record<string, Record<string, { planned: number; walkin: number }>> = {};
@@ -57,6 +66,7 @@ export class AvailabilityService {
       day,
       next,
       closedItems,
+      closedCycles: new Set(cycleRows.map((row) => row.deliveryDate)),
       currentReserved,
       walkinReleased: releaseRows[0]?.walkinReleased ?? false,
     };

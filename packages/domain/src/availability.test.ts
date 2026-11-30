@@ -12,6 +12,7 @@ function input(overrides?: Partial<AvailabilityInput>): AvailabilityInput {
     day: { date: '2026-12-01', lines: [] },
     next: { date: '2026-12-02', lines: [] },
     closedItems: {},
+    closedCycles: new Set(),
     currentReserved: {},
     walkinReleased: false,
     ...overrides,
@@ -81,6 +82,23 @@ describe('availabilityForDay', () => {
     );
     expect(result.reasons.CROISSANT).toBe('PREP_NOT_POSSIBLE');
     expect(result.free.CROISSANT.RANNI).toBe(0);
+  });
+
+  it('returns zero free for a closed product without a stored plan row', () => {
+    const closedInput = input({ closedCycles: new Set(['2026-12-01']) });
+    const result = availabilityForDay(closedInput);
+    expect(result.free.ROHLIK.RANNI).toBe(0);
+    expect(result.free.ROHLIK.DOPOLEDNI).toBe(0);
+    expect(result.free.ROHLIK.POLEDNI).toBe(0);
+  });
+
+  it('uses the previous delivery date for a closed prep product without a stored plan row', () => {
+    const closedInput = input({
+      date: '2026-12-02',
+      day: { date: '2026-12-02', lines: [] },
+      closedCycles: new Set(['2026-12-01']),
+    });
+    expect(availabilityForDay(closedInput).free.CROISSANT.RANNI).toBe(0);
   });
 
   it('keeps non-prep availability when the previous day labor is over budget', () => {

@@ -32,6 +32,7 @@ export function useLogin() {
   return useMutation({
     mutationFn: (input: LoginInput) => apiFetch<MeDto>(slug, '/auth/login', { method: 'POST', body: input }),
     onSuccess: (me) => {
+      queryClient.removeQueries();
       queryClient.setQueryData(meQueryKey(slug), me);
     },
   });
@@ -43,6 +44,7 @@ export function useRegister() {
   return useMutation({
     mutationFn: (input: RegisterInput) => apiFetch<MeDto>(slug, '/auth/register', { method: 'POST', body: input }),
     onSuccess: (me) => {
+      queryClient.removeQueries();
       queryClient.setQueryData(meQueryKey(slug), me);
     },
   });
@@ -54,6 +56,7 @@ export function useLogout() {
   return useMutation({
     mutationFn: () => apiFetch<void>(slug, '/auth/logout', { method: 'POST', body: {} }),
     onSettled: () => {
+      queryClient.removeQueries();
       queryClient.setQueryData(meQueryKey(slug), null);
     },
   });

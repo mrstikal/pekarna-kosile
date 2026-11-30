@@ -248,7 +248,7 @@ To run a single API test file, use `pnpm --filter @bakery/api run test -- test/<
 **A7.1 Bootstrap.** `src/app.setup.ts` exports `configureApp(app: INestApplication, config: AppConfig)`. Both `main.ts` and the tests call it. It must:
 - set the global prefix `api`;
 - call `app.use(cookieParser())`;
-- call `app.getHttpAdapter().getInstance().set('trust proxy', true)`;
+- call `app.getHttpAdapter().getInstance().set('trust proxy', 1)`; only the directly connected reverse proxy is trusted, because the public web proxy may pass a client-supplied `X-Forwarded-For` chain through;
 - apply the JSON-only middleware (A7.6);
 - register the global exception filter (A7.5);
 - call `app.enableShutdownHooks()`.
@@ -316,8 +316,8 @@ The global filter turns every error into `{ "error": { "code": string, "message"
 **A7.6 CSRF protection.** Middleware rejects POST, PUT, PATCH and DELETE requests whose `content-type` does not start with `application/json`, with 415. Together with `SameSite=Lax` cookies this blocks cross-site form posts. The web client always sends a JSON body; it sends `{}` when there is nothing to send.
 
 **A7.7 Rate limiting** (`src/common/rate-limit.guard.ts`).
-- An in-memory fixed-window counter keyed by `<name>:<req.ip>`, applied with `@RateLimit({ name, limit, windowSeconds })` metadata.
-- Limits: login 10 per 60 s, register 5 per 60 s.
+- An in-memory fixed-window counter with two buckets per request: one keyed by `<name>:<tenant slug>:identity:<claimed account identity>` using only the body fields that the endpoint's input schema declares (login and registration e-mail), and one keyed by `<name>:<tenant slug>:client:<socket peer address>`, which the caller cannot influence. Both buckets must be under their limit. The socket bucket is a coarse aggregate backstop because all browser traffic reaches the API through the web proxy; the identity bucket carries the per-account protection and its limit is the advertised limit. Apply it with `@RateLimit({ name, limit, clientLimit, windowSeconds, identityFields })` metadata.
+- Limits: login 10 per 60 s per claimed e-mail identity and 300 per 60 s per socket peer; register 5 per 60 s per claimed e-mail identity and 100 per 60 s per socket peer.
 - Inactive when `RATE_LIMIT_ENABLED=false`.
 
 **A7.8 Clock** (`src/common/clock.service.ts`, global provider). It has these methods:
@@ -609,7 +609,7 @@ With the seed shifts this is false on Mondays (Sunday is closed), on Sundays (cl
 - `X` is in the season (B3.3);
 - `p.prepDayBefore` is false or B4.4 holds.
 
-Products that are not produced have no demand, no plan items and zero availability.
+Products that are not produced get zero availability and no new demand. Production already frozen by a closed cycle remains in the plan, its oven loads, tasks and labor even if the product is deactivated afterwards.
 
 ### B5 Walk-in demand and forecast
 
@@ -726,8 +726,8 @@ Steps:
 - A product that is not produced has `free = 0` everywhere.
 
 Rules:
-- **Closed product-day:** `free = max(0, planned − currentReserved − (walkinReleased ? 0 : walkin))`.
-  - `planned` and `walkin` come from `plan_items`.
+- **Closed product-day:** the product-day's owning cycle `cycleDeliveryDateFor(X, product.prepDayBefore)` has an `order_cycles` row. `free = max(0, planned − currentReserved − (walkinReleased ? 0 : walkin))`.
+  - `planned` and `walkin` come from `plan_items`; a missing row means zero quantities, so a closed product-day without a stored plan row is unavailable.
   - `currentReserved` = active reservations now (CONFIRMED, READY, PICKED_UP).
   - `walkinReleased` = `production_days.walkin_released`.
 - **Open product-day:** `free` = the largest `q ≥ 0` (binary search over `[0, 2000]`) such that adding `q` to `reserved` of `(p, w)` still passes all three checks:
@@ -1742,7 +1742,7 @@ export interface PlanContext { products: ProductPlanDef[]; programs: BakeProgram
   - `orderDeadlineMoment(deliveryDate, settings)`, `orderReminderMoment(deliveryDate, settings)`.
 - `availability.ts`:
   - `interface DayDemand { date: LocalDate; lines: DemandLine[] }` (all products produced on that date);
-  - `interface AvailabilityInput { ctx: PlanContext; date: LocalDate; prev: DayDemand; day: DayDemand; next: DayDemand; closedItems: Record<string, Record<string, { planned: number; walkin: number }>>; currentReserved: Record<string, Record<string, number>>; walkinReleased: boolean }`;
+  - `interface AvailabilityInput { ctx: PlanContext; date: LocalDate; prev: DayDemand; day: DayDemand; next: DayDemand; closedItems: Record<string, Record<string, { planned: number; walkin: number }>>; closedCycles: Set<string>; currentReserved: Record<string, Record<string, number>>; walkinReleased: boolean }`;
   - `availabilityForDay(input): { free: Record<string, Record<string, number>>; reasons: Record<string, string | null> }` (B7.1);
   - `assignLines(input, lines: { productId: string; quantity: number }[], slotStartMinute: number): { assigned: { productId: string; waveId: string; quantity: number }[]; failed: { productId: string; requested: number; maxAvailable: number }[] }` (B7.2);
   - `slotAvailability(input, product, slot, free, channel: 'ONLINE' | 'PHONE', now: BusinessMoment): number` (B7.4).
@@ -2129,7 +2129,7 @@ export interface PlanContext { products: ProductPlanDef[]; programs: BakeProgram
 - `demand.service.ts`:
   - `observations(tenantId, productIds, beforeDate, weekday, tx?)` (B5.1, up to 6 per product);
   - `forecast(tenantId, date, product, ctx)` (B5.2 including overrides);
-  - `dayDemand(tenantId, date, ctx, tx?): DayDemand` (B6.1: closed product-days from `plan_items` as frozen lines; open ones from reservations and forecast);
+  - `dayDemand(tenantId, date, ctx, tx?): DayDemand` (B6.1: product-days whose owning cycle is closed are frozen lines from `plan_items`; open ones from reservations and forecast);
   - `currentReserved(tenantId, date, tx?)`.
 - `cycles.service.ts`:
   - `isClosed(tenantId, deliveryDate, tx?)`;
@@ -2137,7 +2137,7 @@ export interface PlanContext { products: ProductPlanDef[]; programs: BakeProgram
   - `closeCycle(tenantId, deliveryDate, userId | null)` (B6.3 steps 1–5 and 7);
   - `ensureDueCyclesClosed(tenantId)` (B6.4).
 - `availability.service.ts`:
-  - `input(tenantId, date, tx?)` builds the domain `AvailabilityInput` (loads `X−1`, `X`, `X+1`, closed items, current reserved, walk-in released);
+  - `input(tenantId, date, tx?)` builds the domain `AvailabilityInput` (loads `X−1`, `X`, `X+1`, the relevant closed delivery dates, closed items, current reserved, walk-in released);
   - `compute(tenantId, date, tx?)` returns `{ input, free, reasons }`.
 - `plan-preview.service.ts`: `preview(tenantId, date, tx?)` returns the `DayPlan`.
   - When the normal cycle is closed, build it from the plan items with `capWalkin = false` and `applyFillUp = false`, so it only reflects stored quantities.

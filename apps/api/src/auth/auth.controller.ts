@@ -35,7 +35,7 @@ export class AuthController {
   @Post('login')
   @HttpCode(200)
   @UseGuards(TenantGuard, RateLimitGuard)
-  @RateLimit({ name: 'login', limit: 10, windowSeconds: 60 })
+  @RateLimit({ name: 'login', limit: 10, clientLimit: 300, windowSeconds: 60, identityFields: ['email'] })
   async login(
     @Ctx() ctx: RequestContext,
     @Body(new ZodValidationPipe(LoginInput)) body: LoginInput,
@@ -48,7 +48,7 @@ export class AuthController {
 
   @Post('register')
   @UseGuards(TenantGuard, RateLimitGuard)
-  @RateLimit({ name: 'register', limit: 5, windowSeconds: 60 })
+  @RateLimit({ name: 'register', limit: 5, clientLimit: 100, windowSeconds: 60, identityFields: ['email'] })
   async register(
     @Ctx() ctx: RequestContext,
     @Body(new ZodValidationPipe(RegisterInput)) body: RegisterInput,

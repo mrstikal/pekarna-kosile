@@ -287,9 +287,6 @@ export class DemandService {
     let forecasts: Map<string, Record<string, number>> | null = null;
     const lines: DemandLine[] = [];
     for (const product of ctx.products) {
-      if (!isProducedOn(product, date, ctx).produced) {
-        continue;
-      }
       if (closedCycles.has(cycleDeliveryDateFor(date, product.prepDayBefore))) {
         for (const waveId of product.waveIds) {
           const item = items.get(lineKey(product.id, waveId));
@@ -305,6 +302,9 @@ export class DemandService {
             frozenPlanned: item.plannedQty,
           });
         }
+        continue;
+      }
+      if (!isProducedOn(product, date, ctx).produced) {
         continue;
       }
       if (!forecasts) {

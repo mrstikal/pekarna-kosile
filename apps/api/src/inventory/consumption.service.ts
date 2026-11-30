@@ -6,6 +6,7 @@ import { and, eq, lte } from 'drizzle-orm';
 import { RecipeBookService } from '../catalog/recipe-book.service';
 import { ClockService } from '../common/clock.service';
 import { DB } from '../db/db.tokens';
+import { lockIngredients } from './stock-locks';
 
 @Injectable()
 export class ConsumptionService {
@@ -91,6 +92,11 @@ export class ConsumptionService {
         });
       }
       if (values.length > 0) {
+        await lockIngredients(
+          tx,
+          tenantId,
+          values.map((value) => value.ingredientId),
+        );
         await tx.insert(stockMovements).values(values);
       }
       await tx.insert(consumptionPostings).values({ tenantId, cycleDeliveryDate: deliveryDate });

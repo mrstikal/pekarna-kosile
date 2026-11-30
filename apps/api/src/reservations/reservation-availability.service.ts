@@ -45,6 +45,9 @@ export class ReservationAvailabilityService {
 
     const productsDto: AvailabilityProductDto[] = [];
     for (const product of input.ctx.products) {
+      if (!product.isActive) {
+        continue;
+      }
       if (onlineOnly && !product.onlineReservable) {
         continue;
       }
