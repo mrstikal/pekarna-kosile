@@ -1,0 +1,7 @@
+services:
+  postgres:
+    volumes:
+      - smoke-pgdata:/var/lib/postgresql/data
+
+volumes:
+  smoke-pgdata:

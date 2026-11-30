@@ -1,9 +1,9 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import type { INestApplicationContext, Type } from '@nestjs/common';
-import { createDb, resetDatabase, runMigrations, tenants, truncateAll } from '@bakery/db';
+import { createDb, demoResets, resetDatabase, runMigrations, tenants, truncateAll } from '@bakery/db';
 import { toBusinessMoment } from '@bakery/domain';
-import { sql } from 'drizzle-orm';
+import { desc, sql } from 'drizzle-orm';
 import { importMasterData } from './import-master-data';
 import { simulateDemo } from './simulation/simulate-demo';
 
@@ -64,12 +64,20 @@ async function main(): Promise<void> {
     const { db, pool } = createDb(url);
     try {
       await runMigrations(url);
-      const rows = await db.select({ count: sql<string>`count(*)` }).from(tenants);
-      if (Number(rows[0]?.count ?? 0) > 0) {
-        console.log('Databáze už obsahuje data, demo se nespouští.');
+      const tenantsCount = await db.select({ count: sql<string>`count(*)` }).from(tenants);
+      const tenantRows = Number(tenantsCount[0]?.count ?? 0);
+      const latest = await db
+        .select({ finishedAt: demoResets.finishedAt })
+        .from(demoResets)
+        .orderBy(desc(demoResets.startedAt))
+        .limit(1);
+      if (latest.length > 0 && latest[0].finishedAt !== null && tenantRows > 0) {
+        console.log('Demo už je vytvořeno, seed se nespouští.');
         return;
       }
-      await truncateAll(db);
+      if (tenantRows > 0) {
+        console.log('Nalezena nedokončená data, demo se vytváří znovu.');
+      }
     } finally {
       await pool.end();
     }

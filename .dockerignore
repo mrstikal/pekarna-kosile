@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/.next
+.git
+.autopilot
+agent-memory
+docs/screenshots
+projekt
+apps/web/test-results
+apps/web/playwright-report
+pgsql-data
+.env
