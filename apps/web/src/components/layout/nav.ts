@@ -5,6 +5,7 @@ export const ADMIN_NAV: { href: string; label: string; roles: Role[] }[] = [
   { href: 'sprava/vyroba', label: 'Výroba', roles: ['OWNER', 'STAFF', 'BAKER'] },
   { href: 'sprava/sklad', label: 'Sklad', roles: ['OWNER', 'BAKER'] },
   { href: 'sprava/objednavky', label: 'Objednávky', roles: ['OWNER', 'BAKER'] },
+  { href: 'sprava/katalog', label: 'Katalog', roles: ['OWNER'] },
   { href: 'sprava/rezervace/nova', label: 'Nová rezervace', roles: ['OWNER', 'STAFF'] },
   { href: 'sprava/vydej', label: 'Výdej', roles: ['OWNER', 'STAFF'] },
   { href: 'sprava/uzaverka', label: 'Uzávěrka dne', roles: ['OWNER', 'STAFF'] },

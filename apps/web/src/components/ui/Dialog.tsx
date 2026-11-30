@@ -16,7 +16,7 @@ export function Dialog({ open, onClose, title, children }: DialogProps) {
   return (
     <dialog
       open
-      className="fixed inset-0 z-50 m-auto w-full max-w-lg rounded-lg border border-brand-100 bg-white p-0 shadow-xl backdrop:bg-black/40"
+      className="fixed inset-0 z-50 m-auto max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-lg border border-brand-100 bg-white p-0 shadow-xl backdrop:bg-black/40"
     >
       <div className="p-4">
         <div className="flex items-start justify-between gap-4">
