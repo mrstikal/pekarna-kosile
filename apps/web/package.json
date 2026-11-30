@@ -8,6 +8,7 @@
     "start": "next start --port 3000",
     "typecheck": "tsc --noEmit",
     "test:e2e": "pnpm --filter @bakery/api run prepare:e2e && playwright test",
+    "screenshots": "pnpm --filter @bakery/api run seed:demo:e2e && SCREENSHOTS=1 playwright test --grep @screenshots",
     "e2e:install": "playwright install chromium"
   },
   "dependencies": {
