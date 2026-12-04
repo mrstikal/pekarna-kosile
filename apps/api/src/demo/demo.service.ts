@@ -45,10 +45,17 @@ export class DemoService {
       get: (token: unknown) =>
         this.moduleRef.get(token as string | symbol | Function, { strict: false }),
     };
-    void simulateDemo(resolver as unknown as Parameters<typeof simulateDemo>[0], this.clock.now())
-      .then(() => {
+    void simulateDemo(resolver as unknown as Parameters<typeof simulateDemo>[0], this.clock.now(), {
+      checks: 'lenient',
+    })
+      .then((result) => {
         this.lastFinishedAt = new Date();
-        this.logger.log('Demo reset dokončen.');
+        const warnings = result.checks.filter((check) => !check.ok);
+        this.logger.log(
+          warnings.length > 0
+            ? `Demo reset dokončen s varováním: ${warnings.map((check) => `${check.check} ${check.detail ?? ''}`).join('; ')}`
+            : 'Demo reset dokončen.',
+        );
       })
       .catch((error: unknown) => {
         this.lastError = 'Obnova demo dat selhala.';

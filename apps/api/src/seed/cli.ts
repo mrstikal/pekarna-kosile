@@ -13,7 +13,7 @@ async function createAppContext(): Promise<INestApplicationContext> {
   return NestFactory.createApplicationContext(AppModule, { logger: false });
 }
 
-async function runDemo(url: string, reset: boolean): Promise<void> {
+async function runDemo(url: string, reset: boolean, mode: 'strict' | 'lenient'): Promise<void> {
   const now = process.env.CLOCK_FIXED_NOW ? new Date(process.env.CLOCK_FIXED_NOW) : new Date();
   process.env.DATABASE_URL = url;
   if (reset) {
@@ -23,7 +23,7 @@ async function runDemo(url: string, reset: boolean): Promise<void> {
   }
   const app = await createAppContext();
   try {
-    const result = await simulateDemo(app, now, { checks: true });
+    const result = await simulateDemo(app, now, { checks: mode });
     console.log(JSON.stringify(result.fingerprint));
   } finally {
     await app.close();
@@ -41,7 +41,7 @@ async function main(): Promise<void> {
       console.error('DATABASE_URL není nastavena.');
       process.exit(1);
     }
-    await runDemo(url, false);
+    await runDemo(url, false, 'strict');
     return;
   }
 
@@ -51,7 +51,7 @@ async function main(): Promise<void> {
       console.error('DATABASE_URL_E2E není nastavena.');
       process.exit(1);
     }
-    await runDemo(url, true);
+    await runDemo(url, true, 'strict');
     return;
   }
 
@@ -82,7 +82,8 @@ async function main(): Promise<void> {
     } finally {
       await pool.end();
     }
-    await runDemo(url, false);
+    // The first start of a deployed stack must not crash-loop on a statistical deviation.
+    await runDemo(url, false, 'lenient');
     return;
   }
 

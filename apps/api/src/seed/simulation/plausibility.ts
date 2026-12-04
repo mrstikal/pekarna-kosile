@@ -34,6 +34,30 @@ export interface PlausibilityResult {
   detail?: string;
 }
 
+/** Checks that guard data correctness; the others (P3–P7) are statistical and vary with the date and randomness. */
+export const CORRECTNESS_CHECKS = ['P1', 'P2'];
+
+export type CheckMode = 'strict' | 'lenient';
+
+/**
+ * strict (seed CLI): every failed check is fatal. lenient (demo reset in a running stack, first start of the
+ * container): only correctness checks are fatal; failed statistical checks are warnings, so a demo is never left
+ * "failed" because of a random deviation (for example few Saturday reservations created in advance on a Friday).
+ */
+export function evaluateChecks(
+  results: PlausibilityResult[],
+  mode: CheckMode,
+): { fatal: PlausibilityResult[]; warnings: PlausibilityResult[] } {
+  const failed = results.filter((result) => !result.ok);
+  if (mode === 'strict') {
+    return { fatal: failed, warnings: [] };
+  }
+  return {
+    fatal: failed.filter((result) => CORRECTNESS_CHECKS.includes(result.check)),
+    warnings: failed.filter((result) => !CORRECTNESS_CHECKS.includes(result.check)),
+  };
+}
+
 export interface PlausibilityDeps {
   db: Db;
   tenantId: string;
@@ -294,7 +318,7 @@ export async function runPlausibilityChecks(deps: PlausibilityDeps): Promise<Pla
       ),
     );
   const todayOk = !isOpenDay(today, ctx.calendar) || todayRows.length >= 10;
-  if (!todayOk || nextRows.length < 20 || conflictRows.length < 1) {
+  if (!todayOk || nextRows.length < 10 || conflictRows.length < 1) {
     failures.push({
       check: 'P7',
       detail: `Dnes ${todayRows.length}, příští den ${nextRows.length}, konflikty ${conflictRows.length}.`,

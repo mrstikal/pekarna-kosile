@@ -42,7 +42,8 @@ import type { DemoEvent } from './events';
 import { fingerprint } from './fingerprint';
 import type { DemoFingerprint } from './fingerprint';
 import { loadSimulationParams } from './params';
-import { runPlausibilityChecks } from './plausibility';
+import { evaluateChecks, runPlausibilityChecks } from './plausibility';
+import type { CheckMode } from './plausibility';
 import type { PlausibilityResult } from './plausibility';
 import { mulberry32 } from './prng';
 import { createRetailCustomers } from './retail-customers';
@@ -65,7 +66,7 @@ type UserRow = typeof users.$inferSelect;
 export async function simulateDemo(
   app: Pick<INestApplicationContext, 'get'>,
   now: Date,
-  opts: { historyDays?: number; futureDays?: number; checks?: boolean } = {},
+  opts: { historyDays?: number; futureDays?: number; checks?: boolean | CheckMode } = {},
 ): Promise<SimulationResult> {
   const db = app.get<Db>(DB);
   const clock = app.get(ClockService);
@@ -490,11 +491,14 @@ export async function simulateDemo(
       ctx: bundle.ctx,
       pricing: pricingResult,
     });
+    const mode: CheckMode = opts.checks === 'lenient' ? 'lenient' : 'strict';
+    const { fatal, warnings } = evaluateChecks(checks, mode);
     console.log('Kontroly proveditelnosti:');
     for (const check of checks) {
-      console.log(`${check.check} ${check.ok ? 'PASS' : 'FAIL'}${check.detail ? ` – ${check.detail}` : ''}`);
+      const status = check.ok ? 'PASS' : warnings.includes(check) ? 'WARN' : 'FAIL';
+      console.log(`${check.check} ${status}${check.detail ? ` – ${check.detail}` : ''}`);
     }
-    if (checks.some((check) => !check.ok)) {
+    if (fatal.length > 0) {
       throw new Error('Kontroly proveditelnosti selhaly.');
     }
   }
